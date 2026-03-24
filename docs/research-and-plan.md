@@ -54,7 +54,39 @@ Generate audio from the script that:
 | **[ElevenLabs](https://elevenlabs.io)** | Commercial | 30 min for best quality | Excellent | $22-99/mo | Highest quality, expensive |
 | **[Kokoro](https://github.com/hexgrad/kokoro)** | Open source | Limited | Good | Free | Lightweight (82M params) |
 
-**Recommendation:** Qwen3-TTS for primary synthesis (best long-form stability + voice cloning), with Dia2 for any dialogue sections. ElevenLabs as quality benchmark.
+**Recommendation:** Test zero-shot cloning first (Qwen3-TTS, Fish Speech, VEVO). If quality is sufficient, no training needed. Fine-tune only if zero-shot falls short. ElevenLabs as commercial benchmark.
+
+### Academic Research — Voice Cloning (2025-2026)
+
+The state of the art has advanced rapidly. Key papers and models:
+
+| Paper/Model | Venue | Key Innovation | Relevance |
+|-------------|-------|---------------|-----------|
+| **[VEVO](https://arxiv.org/abs/2502.07243)** | ICLR 2025 | Controllable zero-shot voice imitation — disentangles timbre, style, and content. Trained on 60K hours of audiobook data. | **Directly relevant** — separates timbre (voice) from style (delivery), so we can clone Dan Carlin's timbre while controlling narration style independently |
+| **[CosyVoice 3](https://arxiv.org/abs/2505.17589)** | May 2025 | RL post-training for TTS. 1M hours training data, 1.5B params. SOTA on content consistency (0.81% CER). | Best open-source quality. Supports zero-shot cloning. |
+| **[NaturalSpeech 3](https://arxiv.org/abs/2403.03100)** | 2024-2025 | Factorized diffusion — separates content, prosody, timbre, acoustic details. | Architectural insight for quality |
+| **[Marco-Voice](https://arxiv.org/html/2508.02038)** | Aug 2025 | Unified voice cloning + emotion control. Outperforms existing systems. | Emotion control valuable for dramatic narration |
+| **[VoiceCraft-X](https://arxiv.org/html/2511.12347v1)** | Nov 2025 | Unified multilingual cloning + speech editing across 11 languages | Could edit generated audio post-synthesis |
+| **[DS-TTS](https://arxiv.org/html/2506.01020v1)** | Jun 2025 | Dynamic dual-style feature modulation for unseen speaker adaptation | Zero-shot style transfer |
+| **[HierSpeech++](https://arxiv.org/abs/2311.12454)** | 2024-2025 | Hierarchical variational model — robust paragraph-length output | Long-form stability |
+| **[LoRP-TTS](https://arxiv.org/abs/2405.00000)** | 2025 | LoRA-based personalization with limited data | Efficient fine-tuning if needed |
+| **[Comprehensive Voice Cloning Survey](https://arxiv.org/abs/2505.00579)** | May 2025 | Covers all approaches: zero-shot, few-shot, fine-tuned | Good overview of the full landscape |
+
+**Key insight from VEVO:** It separates **timbre** (what the voice sounds like) from **style** (how the person speaks — pacing, emphasis, prosody). This means we could:
+1. Use Dan Carlin's audio to capture his **timbre** (voice quality)
+2. Independently control **style** through the script annotations ([PAUSE], [EMPHASIS], [WHISPER])
+
+This is more powerful than simple voice cloning which tries to replicate everything at once.
+
+### Testing Strategy for Voice
+
+Before committing to any model, test all three approaches on a 2-minute Dan Carlin passage:
+
+1. **Zero-shot (no training):** Qwen3-TTS (3s reference), Fish Speech (10s), CosyVoice 3, VEVO
+2. **Few-shot (5-10 min audio):** Qwen3-TTS fine-tune, LoRP-TTS
+3. **Commercial benchmark:** ElevenLabs Professional (if zero-shot isn't enough)
+
+If zero-shot with VEVO or CosyVoice 3 sounds good enough, we skip training entirely.
 
 ### Existing Open-Source Pipelines
 
@@ -116,17 +148,40 @@ Key characteristics to replicate in the script generation:
 - **Tech:** Claude API (long context) + web search + document ingestion
 - **Fact-checking:** Every claim tagged with source. Unsupported claims flagged.
 
-### Stage 2: Script Generator
-- **Input:** Research document + style profile (Dan Carlin) + episode plan
-- **Process:**
-  - Generates episode outline (narrative arc, key moments, transitions)
-  - Writes full script in target style (~6,750 words per 45-min episode)
-  - Inserts style elements: rhetorical questions, scene-setting, quotes, analogies
-  - Adds production markers: [PAUSE], [MUSIC: dramatic], [EMPHASIS], [WHISPER]
-  - Cross-references facts against research document
-- **Output:** Complete script with production annotations
-- **Tech:** Claude Opus (best writing quality) with style prompt engineering
-- **Quality gate:** Human reviews script for accuracy and style before synthesis
+### Stage 2: Script Generator (Hierarchical — Outline First)
+
+LLMs produce inconsistent quality on long-form content. The solution: generate hierarchically, small sections at a time, with full context at each level.
+
+**Step 2a: Series Outline**
+- Input: Research document + style profile
+- Output: 10-episode breakdown (1 paragraph per episode describing scope, narrative arc, key events)
+- Human reviews and adjusts episode boundaries
+
+**Step 2b: Episode Outline**
+- Input: Series outline + episode's research notes
+- Output: 8-12 sections per episode (1-2 sentences each: what happens, what argument is made)
+- Each section = ~500-800 words = ~3-5 minutes of audio
+
+**Step 2c: Section-by-Section Generation**
+- Input for each section:
+  - Series outline (where this episode fits in the series arc)
+  - Episode outline (where this section fits in the episode)
+  - Previous section's last 2 paragraphs (for continuity/flow)
+  - Research notes specific to this section (facts, quotes, sources)
+  - Style guide (Dan Carlin techniques)
+  - Production annotation guidelines ([PAUSE], [MUSIC], [EMPHASIS])
+- Output: ~500-800 words with style elements and production markers
+- Each claim tagged with [SOURCE: book/page] for fact-checking
+
+**Step 2d: Assembly & Fact-Check**
+- Concatenate all sections into full episode script
+- Fact-checker agent verifies every [SOURCE] tag
+- Flags any unsupported claims for human review
+- Editor agent smooths transitions between sections
+
+**Output:** Complete script (~6,750 words) with production annotations and source citations
+**Tech:** Claude (directly in session — $0 cost) with style prompt engineering
+**Quality gate:** Human reviews each episode script before synthesis
 
 ### Stage 3: Voice Synthesizer
 - **Input:** Annotated script + voice reference audio (Dan Carlin clips)
@@ -159,7 +214,7 @@ Key characteristics to replicate in the script generation:
 
 | Item | Cost | Notes |
 |------|------|-------|
-| Claude API (research + writing) | ~$50-100 | ~500K tokens per episode × 10 episodes |
+| Script generation (Claude Code) | **$0** | Claude generates scripts directly in session — no API cost |
 | Source materials | $0-50 | Books/papers — many free online for London history |
 | Human review time | ~10-20 hours | Fact-checking and style review |
 
@@ -167,11 +222,11 @@ Key characteristics to replicate in the script generation:
 
 | Approach | Cost | Quality |
 |----------|------|---------|
-| **Qwen3-TTS (local)** | $0 (electricity only) | Good-Excellent, needs tuning |
-| **ElevenLabs** | ~$50-100 | Excellent, but character limits |
+| **Qwen3-TTS / CosyVoice 3 / VEVO (local)** | $0 (electricity only) | Good-Excellent |
+| **ElevenLabs** (if needed) | ~$22-99/mo | Highest quality benchmark |
 | **Fish Speech (local)** | $0 | Good |
 
-**Total estimated cost: $50-200** (mainly Claude API for script generation)
+**Total estimated cost: $0-50** (source materials only, everything else is free/local)
 
 ### Time Estimates
 
@@ -282,9 +337,9 @@ Key characteristics to replicate in the script generation:
 | Component | Tool | Why |
 |-----------|------|-----|
 | **Language** | Python 3.12+, uv | Same as Suroor AI |
-| **Script generation** | Claude API (Opus 4.6) | Best writing quality |
-| **Research** | Claude + web search + document ingestion | Long context, factual |
-| **Fact-checking** | Claude multi-agent | Researcher vs fact-checker |
+| **Script generation** | Claude Code (direct — $0) | Best writing quality, no API cost |
+| **Research** | Claude Code + web search + document reading | Long context, factual, can read PDFs/books |
+| **Fact-checking** | Claude Code multi-pass | Generate → verify sources → flag unsupported claims |
 | **Voice synthesis** | Qwen3-TTS 1.7B | Best open-source long-form TTS with cloning |
 | **Dialogue (if needed)** | Dia2 | Multi-speaker streaming TTS |
 | **Audio processing** | pydub, librosa, ffmpeg | Proven audio tools |
