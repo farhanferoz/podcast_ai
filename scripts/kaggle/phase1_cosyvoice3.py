@@ -109,26 +109,31 @@ def pip_install(*pkgs):
     subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", *pkgs])
 
 print("Installing CosyVoice 3 dependencies...")
+
+# Kaggle already has torch/torchaudio — don't reinstall (avoids torchvision conflict).
+# CosyVoice's requirements.txt includes tensorrt/deepspeed which fail on Kaggle.
+# Install only the packages actually needed for zero-shot inference.
 pip_install(
-    "torch==2.5.1",
-    "torchaudio==2.5.1",
-    "--index-url", "https://download.pytorch.org/whl/cu121",
-)
-pip_install(
-    "git+https://github.com/FunAudioLLM/CosyVoice.git@main",
-    "--no-deps",
-)
-pip_install(
-    "transformers>=4.52.0",
+    "conformer==0.3.2",
+    "HyperPyYAML",
     "omegaconf",
-    "hyperpyyaml",
-    "conformer",
-    "WeTextProcessing",
-    "lightning",
-    "soundfile",
-    "librosa",
+    "x-transformers>=2.0.0",
+    "wetext",           # WeTextProcessing
     "openai-whisper",
+    "lightning",
 )
+# Upgrade transformers to version CosyVoice3 requires
+pip_install("transformers>=4.51.3")
+
+# CosyVoice has no setup.py/pyproject.toml — clone and add to sys.path
+print("Cloning CosyVoice...")
+subprocess.check_call([
+    "git", "clone", "--depth=1",
+    "https://github.com/FunAudioLLM/CosyVoice.git",
+    "/tmp/CosyVoice",
+])
+sys.path.insert(0, "/tmp/CosyVoice")
+sys.path.insert(0, "/tmp/CosyVoice/third_party/Matcha-TTS")
 
 # ---------------------------------------------------------------------------
 # Imports (after install)

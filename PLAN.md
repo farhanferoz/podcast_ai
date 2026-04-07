@@ -141,7 +141,8 @@ modal volume put podcast-ai-data \
 
 **Models to probe** (free/open only):
 1. **CosyVoice 3** (Apache 2.0, 0.5B) — hybrid AR+DiT decoder, Kaggle T4
-2. **Higgs Audio v2.5** (Apache 2.0, 3B) — first-class long-form chunking, Modal A10G
+2. **Chatterbox-Turbo** (ResembleAI, MIT, ~4.5 GB VRAM) — proven 18-hr audiobook generation, Modal A10G
+   - *Replaces Higgs Audio v2.5: dead-end. HF model uses `higgs_audio_v2`/`HiggsAudioV2ForConditionalGeneration` architecture but the open-source code only registers `higgs_audio`. Architecture mismatch → `Padding_idx must be within num_embeddings`. No released fix. No v2.5 weights on HF at all.*
 3. **F5-TTS** as non-AR control — CC-BY-NC weights, eval-only, Kaggle T4 after above
 
 **Per model:** generates p01/p02/p03 only (short passages). Inline eval (voice_sim, amplitude_decay, WER) written into each script — no audio_commons dependency on cloud. Full harness runs locally after download.

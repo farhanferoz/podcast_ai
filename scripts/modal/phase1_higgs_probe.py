@@ -8,10 +8,10 @@ Higgs Audio v2.5 requires 24 GB VRAM minimum → A10G only (T4 16 GB is insuffic
 === ONE-TIME SETUP ===
 
 1. Create Modal volume (if not already created from Fish S2 work):
-       modal volume create podcast-ai-data
+       modal volume create fish-speech-data
 
 2. Upload reference audio to Modal volume:
-       modal volume put podcast-ai-data \
+       modal volume put fish-speech-data \
            /home/ff235/dev/podcast_ai/data/dan_carlin_ref/clip_56_200s_15s.wav \
            data/dan_carlin_ref/clip_56_200s_15s.wav
 
@@ -24,7 +24,7 @@ Higgs Audio v2.5 requires 24 GB VRAM minimum → A10G only (T4 16 GB is insuffic
 
 === DOWNLOADING RESULTS ===
 
-    modal volume get podcast-ai-data output/phase1_higgs/ \
+    modal volume get fish-speech-data output/phase1_higgs/ \
         /home/ff235/dev/podcast_ai/output/phase1_higgs/
 
 Then run the full harness locally:
@@ -40,9 +40,9 @@ Then run the full harness locally:
     "
 
 === COST ESTIMATE ===
-    A10G: ~\$0.90/hr on Modal
+    A10G: ~$0.90/hr on Modal
     3 short passages (~30-60s each): ~5-10 min total
-    Estimated cost: ~\$0.10-0.15 per run
+    Estimated cost: ~$0.10-0.15 per run
 """
 
 from __future__ import annotations
@@ -60,7 +60,7 @@ REF_TRANSCRIPTION = (
 # ---------------------------------------------------------------------------
 import modal
 
-VOL_NAME = "podcast-ai-data"
+VOL_NAME = "fish-speech-data"
 vol = modal.Volume.from_name(VOL_NAME, create_if_missing=True)
 
 REF_AUDIO_VOL_PATH = "/vol/data/dan_carlin_ref/clip_56_200s_15s.wav"
@@ -68,8 +68,8 @@ OUTPUT_DIR = "/vol/output/phase1_higgs"
 
 # Higgs Audio v2.5 — 3B parameter AR LM, requires transformers >= 5.3.0
 # License on HuggingFace shows "other" — verify before production use
-HIGGS_MODEL_ID = "bosonai/higgs-audio-v2.5-base-GGUF"  # quantized for inference
-HIGGS_MODEL_ID_FULL = "bosonai/higgs-audio-v2.5"         # full precision fallback
+HIGGS_MODEL_ID_V25 = "bosonai/higgs-audio-v2.5-generation-3B-base"
+HIGGS_MODEL_ID_V2  = "bosonai/higgs-audio-v2-generation-3B-base"   # fallback
 
 # ---------------------------------------------------------------------------
 # Container image
@@ -77,26 +77,25 @@ HIGGS_MODEL_ID_FULL = "bosonai/higgs-audio-v2.5"         # full precision fallba
 higgs_image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("ffmpeg", "git", "build-essential", "sox", "libsndfile1")
+    # Step 1: PyTorch first (large wheel, cache independently)
     .pip_install(
         "torch==2.5.1",
         "torchaudio==2.5.1",
         extra_index_url="https://download.pytorch.org/whl/cu121",
     )
-    # Higgs Audio requires transformers >= 5.3.0 for HiggsAudioV2ForConditionalGeneration
-    .pip_install(
-        "transformers>=5.3.0",
-        "accelerate>=1.0.0",
-        "huggingface_hub>=0.25.0",
-        "soundfile>=0.12",
-        "librosa>=0.10",
-        "numpy<2",
-        "scipy",
-        "openai-whisper",
+    # Step 2: Clone higgs-audio and install all deps from its requirements.txt.
+    # This is authoritative — avoids missing-dep whack-a-mole.
+    # transformers is pinned in requirements.txt to 4.45.x-4.46.x (correct).
+    .run_commands(
+        "git clone --depth=1 https://github.com/boson-ai/higgs-audio.git /opt/higgs-audio",
+        "pip install -r /opt/higgs-audio/requirements.txt",
+        "pip install -e /opt/higgs-audio --no-deps",
     )
-    # audio_commons for evaluation metrics
+    # Step 3: Add eval deps not in higgs-audio requirements
     .pip_install(
-        "git+https://github.com/ff235/audio_commons.git@main",
-        extra_options="--no-deps",
+        "openai-whisper",  # WER evaluation
+        "soundfile>=0.12",
+        "numpy<2",
     )
 )
 
@@ -178,19 +177,37 @@ def preflight() -> dict:
         if not exists:
             missing.append(path)
 
-    # Transformers version
+    # boson_multimodal package (installed from higgs-audio source)
     try:
         import transformers
         print(f"  transformers: {transformers.__version__}")
-        from transformers import HiggsAudioProcessor, HiggsAudioForConditionalGeneration
-        print("  HiggsAudio imports: OK")
+        from boson_multimodal.serve.serve_engine import HiggsAudioServeEngine
+        from boson_multimodal.data_types import ChatMLSample, Message, AudioContent
+        print("  boson_multimodal imports: OK")
     except ImportError as e:
-        print(f"  HiggsAudio imports: FAILED — {e}")
-        print("  NOTE: transformers >= 5.3.0 required for HiggsAudioV2ForConditionalGeneration")
-        missing.append("transformers>=5.3.0")
+        print(f"  boson_multimodal imports: FAILED — {e}")
+        missing.append("boson_multimodal")
 
     if missing:
         print(f"\nMISSING: {missing}")
+        return {"status": "failed", "missing": missing}
+
+    # Deep check: verify HuggingFace model repos are accessible (no auth wall)
+    print("\n  Checking HuggingFace model access...")
+    try:
+        from huggingface_hub import model_info
+        for repo_id in [
+            "bosonai/higgs-audio-v2-generation-3B-base",
+            "bosonai/higgs-audio-v2-tokenizer",
+            "microsoft/wavlm-base-plus",
+        ]:
+            info = model_info(repo_id)
+            print(f"    {repo_id}: accessible (private={info.private})")
+    except Exception as e:
+        print(f"    HF access check failed: {e}")
+        missing.append(f"hf_access: {e}")
+
+    if missing:
         return {"status": "failed", "missing": missing}
 
     print("=== PREFLIGHT PASSED ===")
@@ -204,7 +221,6 @@ def preflight() -> dict:
     gpu="A10G",
     volumes={"/vol": vol},
     timeout=1800,  # 30 minutes — generous for 3 short passages + model download
-    secrets=[modal.Secret.from_name("huggingface-secret")],  # for gated models
 )
 def synthesize_passages(passage_ids: list[str] | None = None) -> dict:
     import gc
@@ -230,48 +246,36 @@ def synthesize_passages(passage_ids: list[str] | None = None) -> dict:
     # --- Volume file check ---
     assert os.path.exists(REF_AUDIO_VOL_PATH), (
         f"Reference audio missing: {REF_AUDIO_VOL_PATH}\n"
-        "Run: modal volume put podcast-ai-data "
+        "Run: modal volume put fish-speech-data "
         "/home/ff235/dev/podcast_ai/data/dan_carlin_ref/clip_56_200s_15s.wav "
         "data/dan_carlin_ref/clip_56_200s_15s.wav"
     )
 
-    # --- Load model ---
+    # --- Load model via boson_multimodal HiggsAudioServeEngine ---
     print("Loading Higgs Audio v2.5 model...")
     t0 = time.time()
 
-    from transformers import HiggsAudioProcessor, HiggsAudioForConditionalGeneration
+    from boson_multimodal.serve.serve_engine import HiggsAudioServeEngine
+    from boson_multimodal.data_types import ChatMLSample, Message, AudioContent
 
-    # Try v2.5 full-precision; fallback to base if not available
-    try:
-        processor = HiggsAudioProcessor.from_pretrained(HIGGS_MODEL_ID_FULL)
-        model = HiggsAudioForConditionalGeneration.from_pretrained(
-            HIGGS_MODEL_ID_FULL,
-            torch_dtype=torch.bfloat16,
-            device_map="cuda",
-        )
-        model_used = HIGGS_MODEL_ID_FULL
-    except Exception as e:
-        print(f"  Full model failed ({e}), trying base model...")
-        processor = HiggsAudioProcessor.from_pretrained("bosonai/higgs-audio-v2-base")
-        model = HiggsAudioForConditionalGeneration.from_pretrained(
-            "bosonai/higgs-audio-v2-base",
-            torch_dtype=torch.bfloat16,
-            device_map="cuda",
-        )
-        model_used = "bosonai/higgs-audio-v2-base"
+    # Try v2.5 first, fall back to v2 base
+    for model_id, tokenizer_id in [
+        ("bosonai/higgs-audio-v2.5-generation-3B-base", "bosonai/higgs-audio-v2-tokenizer"),
+        ("bosonai/higgs-audio-v2-generation-3B-base",   "bosonai/higgs-audio-v2-tokenizer"),
+    ]:
+        try:
+            engine = HiggsAudioServeEngine(model_id, tokenizer_id)
+            model_used = model_id
+            print(f"  Loaded: {model_used}")
+            break
+        except Exception as e:
+            print(f"  {model_id} failed: {e}")
+    else:
+        raise RuntimeError("All Higgs model variants failed to load")
 
-    model.eval()
     load_time = time.time() - t0
     vram_used = torch.cuda.memory_allocated() / 1e9
-    print(f"  Model loaded: {model_used} in {load_time:.0f}s ({vram_used:.1f} GB VRAM)")
-
-    # --- Load reference audio ---
-    print("\nLoading reference audio...")
-    ref_wav, ref_sr = torchaudio.load(REF_AUDIO_VOL_PATH)
-    if ref_sr != 16000:
-        ref_wav = torchaudio.functional.resample(ref_wav, ref_sr, 16000)
-    ref_wav = ref_wav.mean(dim=0)  # mono
-    print(f"  Reference: {len(ref_wav) / 16000:.1f}s @ 16kHz")
+    print(f"  Load time: {load_time:.0f}s | VRAM: {vram_used:.1f} GB")
 
     # --- Synthesis ---
     out_dir = Path(OUTPUT_DIR)
@@ -293,86 +297,42 @@ def synthesize_passages(passage_ids: list[str] | None = None) -> dict:
         print(f"\n[{passage_id}] {len(text)} chars")
         print(f"  Preview: {text[:80]}...")
 
-        # Higgs Audio v2.5 zero-shot conversation format:
-        # Reference audio is passed as the assistant's first turn.
-        # The system prompt sets the speaker profile.
-        conversation = [
-            {
-                "role": "system",
-                "content": (
-                    "You are a professional voice actor. "
-                    "Reproduce the exact voice, tone, accent, and speaking style of the reference speaker."
-                ),
-            },
-            {
-                "role": "user",
-                "content": [
-                    {
-                        "type": "audio",
-                        "audio_url": REF_AUDIO_VOL_PATH,  # reference audio as context
-                    },
-                    {
-                        "type": "text",
-                        "text": REF_TRANSCRIPTION,
-                    },
+        # boson_multimodal ChatML format for zero-shot voice cloning:
+        # User message contains reference audio + target text.
+        # System message sets the narration style.
+        messages = [
+            Message(
+                role="system",
+                content="Generate audio following instruction.",
+            ),
+            Message(
+                role="user",
+                content=[
+                    AudioContent(url=REF_AUDIO_VOL_PATH),  # reference voice clip
+                    text,
                 ],
-            },
-            {
-                "role": "assistant",
-                "content": [
-                    {
-                        "type": "audio",
-                        "audio_url": REF_AUDIO_VOL_PATH,
-                    }
-                ],
-            },
-            {
-                "role": "user",
-                "content": text,
-            },
+            ),
         ]
 
         try:
             t0 = time.time()
 
-            # Process inputs
-            inputs = processor.apply_chat_template(
-                conversation,
-                tokenize=True,
-                return_tensors="pt",
-                return_dict=True,
-            ).to("cuda")
-
-            # Long-form generation settings
-            # generation_chunk_buffer_size=3: auto-conditioned chaining
-            # chunk_method=word, chunk_max_word_num=200: ~30-40s chunks
-            with torch.no_grad():
-                output = model.generate(
-                    **inputs,
-                    max_new_tokens=4096,
-                    do_sample=True,
-                    temperature=0.8,
-                    top_p=0.9,
-                    generation_chunk_buffer_size=3,
-                )
+            response = engine.generate(
+                chat_ml_sample=ChatMLSample(messages=messages),
+                temperature=0.3,
+                top_k=50,
+                top_p=0.95,
+                max_new_tokens=2048,
+            )
 
             elapsed = time.time() - t0
 
-            # Decode audio
-            audio = processor.batch_decode(output, skip_special_tokens=True)
-            if isinstance(audio, list):
-                audio = audio[0]
+            audio_np = response.audio
+            sample_rate = response.sampling_rate  # 24000 Hz
 
-            # Save
-            sample_rate = processor.feature_extractor.sampling_rate if hasattr(
-                processor, "feature_extractor"
-            ) else 24000
-
-            if isinstance(audio, torch.Tensor):
-                audio_np = audio.float().cpu().numpy()
-            else:
-                audio_np = np.array(audio, dtype=np.float32)
-
+            if hasattr(audio_np, "numpy"):
+                audio_np = audio_np.numpy()
+            audio_np = np.array(audio_np, dtype=np.float32)
             if audio_np.ndim > 1:
                 audio_np = audio_np.squeeze()
 
@@ -394,6 +354,7 @@ def synthesize_passages(passage_ids: list[str] | None = None) -> dict:
 
         except Exception as e:
             print(f"  ERROR: {e}")
+            import traceback; traceback.print_exc()
             results[passage_id] = {
                 "status": "failed",
                 "error": str(e),
@@ -490,7 +451,7 @@ def synthesize_passages(passage_ids: list[str] | None = None) -> dict:
     # Save report
     report_data = {
         "model": "higgs_audio_v2.5",
-        "model_id_used": results.get(target_passages[0], {}).get("model", HIGGS_MODEL_ID_FULL),
+        "model_id_used": results.get(target_passages[0], {}).get("model", HIGGS_MODEL_ID_V25),
         "passages": eval_results,
     }
     report_path = Path(OUTPUT_DIR) / "eval_report.json"
