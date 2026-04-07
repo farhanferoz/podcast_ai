@@ -60,7 +60,7 @@ example_excerpts:
     These weren't abstract political decisions. These were people with families, with fears,
     with everything to lose."
 
-voice_reference_audio: null  # Set to path when voice reference is available
+voice_reference_audio: data/dan_carlin_ref/candidate_3_09-darkness-buries-the-bronze-age_809s.wav
 
 production_markers:
   - PAUSE
