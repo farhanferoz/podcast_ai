@@ -14,6 +14,8 @@ dependencies = [
     "pydub>=0.25.1",
     "click>=8.1",
     "audio-commons[gpu,voice]",
+    "mutagen>=1.47",
+    "soundfile>=0.12",
 ]
 
 # audio-commons source now defined in workspace root (/home/ff235/dev/pyproject.toml)

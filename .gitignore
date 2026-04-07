@@ -2,7 +2,9 @@ __pycache__/
 .venv/
 *.pyc
 *.pyo
-data/
+# Exclude large data dirs (audio, training data, model checkpoints) but allow source texts
+data/dan_carlin_ref/
+data/dan_carlin_training/
 models/
 vendor/
 
