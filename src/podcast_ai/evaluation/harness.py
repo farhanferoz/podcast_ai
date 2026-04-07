@@ -139,6 +139,16 @@ class EvalHarness:
             result.error = f"Audio file not found: {wav_path}"
             return result
 
+        # Fast sanity pre-check before running expensive metrics
+        try:
+            from audio_commons.evaluation.quality_gates import garbage_gate
+            passed, reason = garbage_gate(wav_path)
+            if not passed:
+                result.error = f"garbage_gate: {reason}"
+                return result
+        except Exception as e:
+            logger.warning("garbage_gate failed (non-fatal): %s", e)
+
         # Voice similarity
         try:
             from audio_commons.evaluation.voice_similarity import compute_voice_similarity
@@ -152,25 +162,26 @@ class EvalHarness:
 
         # Amplitude decay
         try:
-            from podcast_ai.evaluation.metrics import compute_amplitude_decay
+            from audio_commons.evaluation.long_form import compute_amplitude_decay
             result.amplitude_decay_db_per_sec = compute_amplitude_decay(wav_path)
         except Exception as e:
             logger.warning("Amplitude decay failed: %s", e)
 
-        # F0 std ratio
+        # F0 std ratio — via audio_commons prosody comparison
         if not self.skip_f0:
             try:
-                from podcast_ai.evaluation.metrics import compute_f0_std_ratio
-                result.f0_std_ratio = compute_f0_std_ratio(wav_path, self.reference_audio)
+                from audio_commons.evaluation.prosody import compare_prosody
+                comparison = compare_prosody(self.reference_audio, wav_path)
+                result.f0_std_ratio = comparison.f0_std_ratio
             except Exception as e:
-                logger.warning("F0 stats failed: %s", e)
+                logger.warning("F0 comparison failed: %s", e)
         else:
             result.f0_std_ratio = 1.0  # neutral when skipped
 
         # WER
         if not self.skip_wer:
             try:
-                from podcast_ai.evaluation.metrics import compute_wer
+                from audio_commons.evaluation.intelligibility import compute_wer
                 result.wer = compute_wer(wav_path, passage.clean_text)
             except Exception as e:
                 logger.warning("WER failed: %s", e)

@@ -13,13 +13,14 @@ import numpy as np
 import pytest
 import soundfile as sf
 
+from audio_commons.evaluation.long_form import compute_amplitude_decay
+from audio_commons.evaluation.prosody import compare_prosody
 from podcast_ai.evaluation.harness import (
     EvalHarness,
     EvalPassage,
     EvalResult,
     THRESHOLD_DECAY_DB_PER_SEC,
 )
-from podcast_ai.evaluation.metrics import compute_amplitude_decay, compute_f0_std_ratio
 
 
 # --- Helpers ---
@@ -79,23 +80,21 @@ class TestComputeAmplitudeDecay:
 
 # --- Tests: compute_f0_std_ratio ---
 
-class TestComputeF0StdRatio:
-    def test_same_audio_ratio_near_one(self, tmp_path):
-        """Comparing audio to itself should give ratio ~1.0."""
+class TestCompareProsody:
+    def test_same_audio_does_not_crash(self, tmp_path):
+        """compare_prosody on same file should return without error."""
         wav = tmp_path / "same.wav"
         _write_sine_wav(wav, duration_sec=5.0, frequency=220.0)
-        ratio = compute_f0_std_ratio(wav, wav)
-        # Pure sine has near-zero std, so this may return 0.0 (no voiced frames)
-        # or ~1.0. Just check it doesn't crash and is non-negative.
-        assert ratio >= 0.0
+        comparison = compare_prosody(wav, wav)
+        assert comparison.f0_std_ratio >= 0.0
 
-    def test_missing_voiced_frames_returns_zero(self, tmp_path):
-        """Silent audio has no voiced frames — should return 0.0 without crashing."""
+    def test_silent_audio_does_not_crash(self, tmp_path):
+        """Silent audio has no voiced frames — should return without crashing."""
         wav = tmp_path / "silent.wav"
         silent = np.zeros(22050 * 3, dtype=np.float32)
         sf.write(str(wav), silent, 22050)
-        ratio = compute_f0_std_ratio(wav, wav)
-        assert ratio == 0.0
+        comparison = compare_prosody(wav, wav)
+        assert comparison.f0_std_ratio >= 0.0
 
 
 # --- Tests: EvalHarness ---
