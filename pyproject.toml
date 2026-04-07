@@ -1,0 +1,45 @@
+[project]
+name = "podcast-ai"
+version = "0.1.0"
+description = "Generate long-form, single-narrator podcast series from source materials with voice cloning"
+readme = "README.md"
+authors = [
+    { name = "Farhan Feroz", email = "farhan.feroz@gmail.com" }
+]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "anthropic>=0.52.0",
+    "pydantic>=2.11.0",
+    "pyyaml>=6.0",
+    "pydub>=0.25.1",
+    "click>=8.1",
+    "audio-commons[gpu,voice]",
+]
+
+# audio-commons source now defined in workspace root (/home/ff235/dev/pyproject.toml)
+
+[project.optional-dependencies]
+xpu = ["triton-xpu>=3.6.0"]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.26.0",
+    "ruff>=0.11.0",
+]
+
+[project.scripts]
+podcast-ai = "podcast_ai.cli:main"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[build-system]
+requires = ["uv_build>=0.10.12,<0.11.0"]
+build-backend = "uv_build"

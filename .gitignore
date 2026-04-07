@@ -1,6 +1,39 @@
 __pycache__/
 .venv/
 *.pyc
+*.pyo
 data/
 models/
 vendor/
+
+# Generated audio outputs (266 GB+ — never commit)
+output/
+notebooks/*/output/
+
+# Audio/binary artifacts
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.opus
+*.npz
+*.npy
+*.pt
+*.pth
+*.safetensors
+*.ckpt
+*.bin
+
+# Logs
+*.log
+
+# Caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# OS / editor
+.DS_Store
+*.swp
+*~

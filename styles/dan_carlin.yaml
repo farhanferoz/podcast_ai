@@ -1,0 +1,83 @@
+name: dan_carlin
+display_name: Dan Carlin
+description: >
+  Hardcore History style — epic long-form historical narrative with vivid scene-setting,
+  rhetorical questions, modern analogies, and dramatic intensity building.
+
+techniques:
+  - theater_of_the_mind
+  - rhetorical_questions
+  - modern_analogies
+  - primary_source_quotes
+  - intensity_building
+  - what_if_scenarios
+  - humanization
+  - self_deprecation
+  - episode_arc
+  - sound_cues
+
+technique_descriptions:
+  theater_of_the_mind: >
+    Vivid scene-setting with sensory descriptions that place the listener in the moment.
+    "Imagine standing on the walls of Constantinople as the Ottoman cannons begin to fire..."
+  rhetorical_questions: >
+    Constantly engaging the listener with direct questions.
+    "But here's the thing — what would YOU have done?"
+  modern_analogies: >
+    Connecting historical events to things the modern listener understands.
+    Bridges the gap between past and present to make history feel immediate.
+  primary_source_quotes: >
+    Reading actual letters, diaries, and accounts from historical figures.
+    Gives voice to the people who lived through the events.
+  intensity_building: >
+    Starting slow and meditative, then building to a crescendo.
+    The narrative pace accelerates as events reach their climax.
+  what_if_scenarios: >
+    Counterfactual thinking to illustrate contingency and how close things were
+    to turning out differently. "What if the messenger had arrived one day earlier?"
+  humanization: >
+    Historical figures presented as real people with flaws, fears, and struggles.
+    Not distant icons but people you could relate to.
+  self_deprecation: >
+    "I'm not a historian, but..." — creates intimacy and positions the narrator
+    as a fellow curious person exploring the topic alongside the listener.
+  episode_arc: >
+    Each episode has its own narrative arc (setup, rising action, climax, reflection)
+    within the larger series arc. Episodes end with hooks for the next installment.
+  sound_cues: >
+    Production markers for music and sound effects that enhance the narrative.
+    [MUSIC: dramatic drums], [SFX: cannon fire], [PAUSE: 2s] for dramatic beats.
+
+example_excerpts:
+  - >
+    "Now imagine you're a Roman legionary, standing on the banks of the Thames in 43 AD.
+    You've marched from the coast, you've fought your way through hostile territory, and now
+    you're looking at this river crossing and thinking — this is it. This is where we build.
+    And you have NO idea what this place will become."
+  - >
+    "Here's what I find fascinating about this period — and again, I'm not a historian,
+    I'm just a fan of history — but the thing that strikes me is how PERSONAL it all was.
+    These weren't abstract political decisions. These were people with families, with fears,
+    with everything to lose."
+
+voice_reference_audio: null  # Set to path when voice reference is available
+
+production_markers:
+  - PAUSE
+  - EMPHASIS
+  - MUSIC
+  - WHISPER
+  - SFX
+
+words_per_minute: 150
+
+episode_structure:
+  sections:
+    - cold_open
+    - introduction
+    - narrative_body
+    - climax
+    - reflection
+    - outro
+  sections_per_episode: [8, 12]
+  words_per_section: [500, 800]

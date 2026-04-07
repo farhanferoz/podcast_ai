@@ -1,0 +1,27 @@
+# Voice model evaluation thresholds — INITIAL values, recalibrate after first benchmark round
+thresholds:
+  voice_similarity_min: 0.70    # resemblyzer d-vector cosine similarity (0-1)
+  naturalness_mos_min: 3.5      # automatic MOS (1-5)
+  inference_speed_min_cps: 50   # characters per second
+
+# Decision tree thresholds
+decision:
+  zero_shot_accept: 0.75        # similarity above this = zero-shot is good enough
+  few_shot_candidate: 0.60      # similarity above this = try few-shot with more reference audio
+  reject_below: 0.60            # similarity below this = model can't capture this voice
+
+# Fine-tuning config (if zero-shot fails)
+fine_tuning:
+  initial_adapter: lokr         # fast iteration (10x faster than LoRA)
+  initial_rank: 4
+  final_adapter: dora           # best quality
+  final_rank: 16
+  # Hyperparameter search ranges for autoresearch
+  search:
+    learning_rate: [1e-5, 1e-4, 1e-3]
+    rank: [4, 8, 16]
+    epochs: [100, 300, 500]
+  # Composite metric for hyperparameter search: sim*0.6 + mos/5*0.4
+  metric_weights:
+    voice_similarity: 0.6
+    naturalness_mos: 0.4
