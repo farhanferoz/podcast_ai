@@ -8,14 +8,30 @@ Full implementation plan with compute matrix, decision gates, parallel tracks (T
 
 ## Where we are
 
-- **Strategic reset complete.** Fish S2 chunked generation confirmed as dead-end via 4-agent research (see `RESEARCH.md` synthesis section).
-- **Free-models-only constraint** locked in. No commercial TTS APIs.
-- **Dev topic:** *Darkness Buries the Bronze Age*. Reference clip already on disk.
-- **Awaiting:** user approval to kick off Phase 0 + Track B + Track C in parallel (all local/free).
+**Phase 0 complete.** Harness built, G0 gate passes (17/17 tests). Track B and C code complete. All committed.
+
+**Phase 1 probe scripts written.** Ready to run.
+
+- `scripts/kaggle/phase1_cosyvoice3.py` — CosyVoice 3 on Kaggle T4 (free)
+- `scripts/modal/phase1_higgs_probe.py` — Higgs Audio v2.5 on Modal A10G (~$0.10-0.15)
 
 ## Next concrete action
 
-Per `PLAN.md` §5/§6/§7: start Phase 0 (eval harness), Track B (script gen scaffold), Track C (audio production scaffold) — all in parallel, no GPU spend until Phase 1.
+**Step 1 — Run CosyVoice 3 on Kaggle:**
+1. Create private Kaggle dataset `dan-carlin-ref`, upload `clip_56_200s_15s.wav`
+2. Upload `scripts/kaggle/phase1_cosyvoice3.py` as a notebook, attach T4 GPU
+3. Download `phase1_cosyvoice3/` output
+
+**Step 2 — Run Higgs probe on Modal:**
+```bash
+modal volume put podcast-ai-data \
+    data/dan_carlin_ref/clip_56_200s_15s.wav \
+    data/dan_carlin_ref/clip_56_200s_15s.wav
+modal run scripts/modal/phase1_higgs_probe.py --check  # preflight first
+modal run scripts/modal/phase1_higgs_probe.py          # ~$0.15
+```
+
+Then download and apply G1 gate (see PLAN.md §5).
 
 ## Modal Credits
 - Used: ~$1.69 of $30

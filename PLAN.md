@@ -106,25 +106,49 @@ All passages derived from the Bronze Age Collapse reference episode so we have g
 
 **Gate G0:** Run harness on existing Fish S2 chunked output. It must score it as failing (≥1 dB/sec decay on chunks >5s). If yes → Phase 1. If no → harness is broken, fix before any GPU spend.
 
-### Phase 1 — Cheap zero-shot probes on Kaggle (Track A, 2-3 days, free)
+### Phase 1 — Zero-shot probes (Track A, 2-3 days, free/$0.15)
 
-**Compute:** Kaggle GPU (T4). Zero Modal spend in this phase.
+**Compute: split by VRAM requirement:**
+- **CosyVoice 3 (0.5B, ~3 GB VRAM)** → Kaggle T4 (free). Script: `scripts/kaggle/phase1_cosyvoice3.py`
+- **Higgs Audio v2.5 (3B, 24 GB VRAM min)** → Modal A10G directly ($0.10-0.15). Script: `scripts/modal/phase1_higgs_probe.py`
+- **F5-TTS** (non-AR control, CC-BY-NC eval only) → Kaggle T4 after CosyVoice probe
 
-**Why Kaggle first:** Each probe is ~30 min of GPU. Kaggle gives us 6+ free probes vs ~$0.50 each on Modal. Mistakes are free here.
+**Why the split:** Higgs requires 24 GB dedicated VRAM — T4 has 16 GB, insufficient. CosyVoice 3's 0.5B variant comfortably fits T4. Confirmed by VRAM analysis.
+
+**Pre-flight: transcribe reference clip (local, once):**
+```bash
+cd /home/ff235/dev/podcast_ai
+uv run python -c "
+import whisper
+m = whisper.load_model('small')
+r = m.transcribe('data/dan_carlin_ref/clip_56_200s_15s.wav', language='en')
+print(repr(r['text']))
+"
+```
+Paste output into `REF_TRANSCRIPTION` at top of both probe scripts.
+
+**Upload reference to Kaggle (one-time):**
+- Create private Kaggle dataset `dan-carlin-ref`
+- Upload `data/dan_carlin_ref/clip_56_200s_15s.wav`
+- Add as input to the notebook
+
+**Upload reference to Modal volume (one-time):**
+```bash
+modal volume put podcast-ai-data \
+    data/dan_carlin_ref/clip_56_200s_15s.wav \
+    data/dan_carlin_ref/clip_56_200s_15s.wav
+```
 
 **Models to probe** (free/open only):
-1. **Higgs Audio v2.5** (Apache 2.0, 3B) — only open model with first-class long-form chunking
-2. **CosyVoice 3** — verify HF model card license first; only architecture with non-AR flow-matching DiT decoder
-3. **F5-TTS** as non-AR control — CC-BY-NC weights, eval-only
+1. **CosyVoice 3** (Apache 2.0, 0.5B) — hybrid AR+DiT decoder, Kaggle T4
+2. **Higgs Audio v2.5** (Apache 2.0, 3B) — first-class long-form chunking, Modal A10G
+3. **F5-TTS** as non-AR control — CC-BY-NC weights, eval-only, Kaggle T4 after above
 
-**Per model:**
-1. Notebook installs model, downloads weights, loads ref clip, generates **30s passages only**
-2. Pulls WAVs out, runs through harness locally
-3. Reports pass/fail per metric
+**Per model:** generates p01/p02/p03 only (short passages). Inline eval (voice_sim, amplitude_decay, WER) written into each script — no audio_commons dependency on cloud. Full harness runs locally after download.
 
-We do **not** run long passages on Kaggle. T4 sessions are flaky and we don't lose 10-min generations halfway through.
+We do **not** run long passages in Phase 1. Cloud sessions are flaky and we don't lose 10-min generations halfway through.
 
-**Gate G1:** At least one model achieves voice_similarity ≥ 0.65 on the 30s passages. If yes → Phase 2 with passing models. If no → reassess: is reference clip / metrics broken? Audit before spending Modal.
+**Gate G1:** At least one model achieves voice_similarity ≥ 0.65 on the 30s passages. If yes → Phase 2 with passing models. If no → reassess: is reference clip / metrics broken? Audit before spending more Modal.
 
 ### Phase 2 — Modal head-to-head on real workloads (Track A, 2-3 days, ~$5)
 
