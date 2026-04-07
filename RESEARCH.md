@@ -641,3 +641,97 @@ Tactical fixes on Fish S2 chunked generation are exhausted. Time for strategic r
 2. Determine whether Fish S2 is even a viable choice for >2 min audio
 3. Identify alternative models with documented long-form capability
 4. Ultraplan the path forward (commit to Fish S2 with major changes, or pivot to a different model)
+
+---
+
+## 4-Agent Research Synthesis (2026-04-07)
+
+After the strategic conclusion above, ran 4 parallel research agents to inform the pivot decision. Findings are summarized here so future sessions don't redo the work.
+
+### Q1: How does ElevenLabs handle 45+ min long-form?
+
+**Mechanism:** Server-side **Request Stitching** via API params `previous_text` / `next_text` + `previous_request_ids` / `next_request_ids` (max 3 each). The presence of *request_ids* (not just text) is the most informative signal — the server keeps cached latent/audio state from prior requests and conditions new generation on it. Pure text context wouldn't need an ID handle.
+
+**v3 (their expressive model)** explicitly **does not** support request stitching, is not real-time, and is marketed for "long-form narration and expressive dialogue" — implying a longer native context window (or non-streaming architecture) instead of cross-request conditioning. Per-request caps: v2 10k chars, Turbo/Flash 40k, v3 5k.
+
+**Studio / Projects feature:** A timeline-based editor over the same TTS API. Documented behaviors: chapter segmentation, per-fragment regeneration billing ("intelligent regeneration"), section locking. The "consistency across a book" claim reduces to: same voice ID + request stitching + **human-in-the-loop regenerate-bad-segments workflow.** Even ElevenLabs treats some chunks as failures.
+
+**No published architecture papers, no patents, no engineering deep-dives.** Founder interviews (Staniszewski/Dabkowski) are business-focused.
+
+**Implication:** ElevenLabs' answer to exposure bias is server-side cross-request conditioning on cached state + selective regeneration as the production fix, not a model-level guarantee.
+
+Sources: elevenlabs.io/docs/cookbooks/text-to-speech/request-stitching, elevenlabs.io/docs/overview/models, elevenlabs.io/blog/eleven-v3, elevenlabs.io/docs/eleven-creative/products/studio
+
+### Q2: Is anyone using Fish Speech S1/S2 for >2 min long-form?
+
+**Critical finding: NO concrete evidence of successful long-form OSS deployment.** Across GitHub issues, Reddit, HuggingFace discussions: zero user reports of stable >2-minute single-pass with the open-source weights.
+
+Direct evidence:
+- **fishaudio/fish-speech#597** "Inconsistent Voice Quality in Long Speech Generation: Voice Changes After First Few Minutes" — closed without fix. Maintainer `AnyaCoder` workaround: *"use webui / gui for long sentences"*. Lead `leng-yue`: *"We are working on some better dpo version to reduce the chance of voice changes."* Never shipped.
+- **#836** voice swaps mid-generation, prosody loss, monotone delivery even with 25 clean reference samples
+- **#633** voice "skipping" after a few hundred words
+- **#972, #1201** related drift / timbre issues
+- HuggingFace `fishaudio/s2-pro` discussions: 21 threads, **zero on long-form, drift, or chunking**
+
+**Fish's own S2 technical report (arXiv:2603.08823)** explicitly names the targets of GRPO post-training: *"hallucinations, token skipping, and timbre drift commonly observed in autoregressive audio generation."* These are intrinsic DualAR pathologies that RL only **mitigates**, not eliminates.
+
+**Fish's own marketing** quietly admits the field-wide ceiling: *"varying emotion across multi-minute scripts without drifting into the flat, robotic tone that plagues most generators beyond the 90-second mark"* — and only claims their **hosted Story Studio S2 Pro** crosses it, not the open weights.
+
+**Official chunk_length parameter cap:** 100-300 characters (~15-45s). That's the de facto upper bound the codebase is designed for.
+
+**Hybrid / scheduled-sampling fine-tunes for Fish:** None. Vanilla teacher-forced SFT only. Fish docs actively warn against fine-tuning after RL.
+
+**Realistic stable single-pass: ~30-60 seconds.** This validates our empirical finding and the pivot decision.
+
+### Q3: Alternative TTS models for long-form
+
+| Model | AR/non-AR | Max stable single-pass | Voice clone | License | Long-form story |
+|---|---|---|---|---|---|
+| **Higgs Audio v2.5** (Boson) | AR LM (Llama-3.2-3B + DualFFN, 25Hz tokens) | **8K context, explicit auto-conditioned chunking** for long-form podcasts | Strong, multi-speaker, expressive tags | Apache-style | **Sleeper pick.** Beats gpt-4o-mini-tts on Emotions 75.7%. The chained-audio pattern our memory already endorses, shipped as a feature. |
+| **CosyVoice 3** (Alibaba) | Hybrid AR LM (1.5B) + **non-AR flow-matching DiT decoder** (300M) | Long sentences explicitly improved over CV2 | Excellent zero-shot, cross-lingual | CV2 Apache; **CV3 weights license unclear** | Strongest empirical track record among open Chinese labs. Only architecture with non-AR waveform stage. |
+| **F5-TTS** (SWivid) | Non-AR (flow matching + DiT) | **~15s hard ceiling** per official issue #195 | Strong, ~10s ref enough | Code MIT, **weights CC-BY-NC** | Audiobook users chunk it; not suited for production but useful as non-AR control |
+| **MiniMax-Speech** | AR LM + diffusion | N/A | N/A | **Closed API.** Paper only. | Top of TTS Arena. **Dropped per free-models-only constraint.** |
+| **Seed-TTS** (ByteDance) | — | — | — | **Closed.** Weights & code not released | Not viable for self-hosted |
+| **StyleTTS2** | Non-AR (style diffusion + adversarial) | Sentence-level, external chunking | Good timbre, weaker prosody for dramatic speakers | MIT | Mature audiobook community; emotional range limited |
+| **MARS5** (CAMB.AI) | Hybrid AR-NAR | 6s ref optimal | Praised for prosody | AGPL-3.0 (commercial blocked) | Marketed for prosody; few independent long-form reports |
+| **OpenVoice v2** (MyShell) | Base + tone color converter | — | **Only timbre cloned, not emotion** | MIT | **Disqualified for Carlin** — flattens accents/emotion by design |
+| **Tortoise TTS** | AR | Sentence-level | Good MOS, slow | Apache | Same AR class as Fish, same drift risks |
+| **Kokoro-82M** | Non-AR (StyleTTS-derived) | Paragraph-level, consistent | **No voice cloning** | Apache | Disqualified — no cloning |
+| **VEVO** (Amphion) | Non-AR | Sentence-level | Research toolkit | MIT | Disqualified — no deployments found |
+
+**Recommendation (free-models-only):** Higgs Audio v2.5 and CosyVoice 3 as primary candidates, F5-TTS as non-AR control.
+
+### Q4: SOTA for high-prosodic-variance speakers (Dan Carlin–like)
+
+**Top open-source approaches in 2025-2026:**
+- **CosyVoice 3** (arXiv:2505.17589) — 1.5B, 1M hrs training, 5,000 hrs of instruction-following data covering emotions/speed/role-play. SOTA open expressive prosody.
+- **Higgs Audio v2.5** — expressive control tags, beats gpt-4o-mini-tts on emotions
+- **F5-TTS** (arXiv:2410.06885) — non-AR, sidesteps exposure bias entirely *within* a chunk, but still chunks and has the 15s ceiling
+- **StyleTTS 2** (arXiv:2306.07691) — style diffusion + adversarial, mature for audiobook-length narration but emotional range limited
+
+**Closed/research-only (cannot use):** MiniMax-Speech, BASE TTS (Amazon), NaturalSpeech 3, VALL-E 2, Seed-TTS.
+
+**LoRA fine-tune empirical findings:**
+- **LoRP-TTS (arXiv:2502.07562, Samsung):** LoRA on TTS improves speaker similarity by **up to 30 percentage points** even from a single noisy recording. Optimal hyperparams **r=16, α=16**. Maintains intelligibility (WER/CER) better than naive LoRA.
+- **Failure mode:** mode collapse to "average dramatic" if training data isn't curated for variance — must oversample whispers, shouts, transitions deliberately
+- **Minimum data:** community converges on 30 min – 3 hrs single speaker; ElevenLabs Pro Cloning baseline is 30 min ideal 3 hrs. We have 12 hrs — plenty.
+
+**Hybrid training for exposure bias (arXiv:2509.17021):** Paper only, no code. Don't wait. **Self-Forcing** (arXiv:2506.08009, self-forcing.github.io) is the closest related work *with code* — same KV-cache rollout pattern, applied to autoregressive video diffusion. Portable to TTS as a 1-2 week implementation effort. Escape hatch only.
+
+**GST (Global Style Tokens):** Not superseded but no longer SOTA on its own. Modern equivalent is the factorized codec / prompt-encoder approach in NaturalSpeech 3 and MiniMax-Speech. **Skip GST as a primary lever.**
+
+**30+ min consistency:** Honest answer — **nobody has fully solved this in open source.** All published long-form demos are <5 minutes. BASE TTS (closed) shows emergent prosody is a *scale phenomenon* (10k+ hrs, 500M+ params). The dominant constraint is exposure bias in AR models, not model choice per se.
+
+### Decision matrix (used in PLAN.md)
+
+| Best zero-shot result | Action |
+|---|---|
+| ≥1 model passes all gates on 60-min stress | Commit, skip LoRA |
+| Best model 0.60-0.75 voice_sim or manageable drift | LoRA fine-tune that model |
+| All models <0.60 on transitions or 60-min | Scope recalibration: narrow target speaker OR port Self-Forcing (last resort) |
+
+### What's now closed (don't reopen unless new evidence)
+- Fish S2 chunked generation as a path to long-form
+- MiniMax-Speech as a benchmark target (free-models-only)
+- F5-TTS as a production candidate (CC-BY-NC, 15s ceiling)
+- Tortoise, Kokoro, OpenVoice, Seed-TTS, VEVO, MARS5 as primary candidates
