@@ -1,0 +1,416 @@
+{
+  "summary": "Model/effort-tiered deep research: Sonnet search+extract, Sonnet three-way verify with Opus appeals, session-model synthesis",
+  "agentCount": 122,
+  "logs": [
+    "Q: For generating long-form (45-60 min) single-narrator podcast audio that reproduc…",
+    "6 approved angles: chunk-conditioned-prior-art, fm-diffusion-tts, exposure-bias-fixes, anti-collapse-objectives, per-speaker-data-scaling, dgx-spark-feasibility · maxFetch=20 · centralVotes=3 · maxAppeals=5",
+    "dgx-spark-feasibility: 6 results",
+    "fm-diffusion-tts: 6 results",
+    "per-speaker-data-scaling: 6 results",
+    "chunk-conditioned-prior-art: 6 results",
+    "anti-collapse-objectives: 6 results",
+    "exposure-bias-fixes: 6 results",
+    "Selected 20 sources round-robin across 6 angles (16 over budget)",
+    "Dropped 2 tangential claims (not verified, not reported)",
+    "Claim cap: 40 verifiable claims beyond top 30 dropped",
+    "Fetched 20 sources → 72 claims → verifying 30 (30 central ×3 votes, 0 supporting ×1)",
+    "\"The paper proposes a prompt-guided hybrid training…\": 3✓/0?/0✗ → confirmed",
+    "\"F5-TTS uses Conditional Flow Matching with Optimal…\": 3✓/0?/0✗ → confirmed",
+    "\"F5-TTS does not implement any long-form or chunk-c…\": 0✓/0?/3✗ → refuted",
+    "\"LM-based TTS models suffer from exposure bias beca…\": 3✓/0?/0✗ → confirmed",
+    "\"Existing TTS systems predominantly focus on single…\": 0✓/0?/3✗ → refuted",
+    "\"Adding a speaker-similarity reward to GRPO to coun…\": 3✓/0?/0✗ → confirmed",
+    "\"GRPO trained on transcription accuracy (CER) alone…\": 3✓/0?/0✗ → confirmed",
+    "\"Iterative DPO with approximately 200 human-labeled…\": 0✓/2?/1✗ → unvalidated",
+    "\"The paper introduces a multi-speaker Japanese audi…\": 3✓/0?/0✗ → confirmed",
+    "\"Using both a preceding acoustic context encoder an…\": 1✓/2?/0✗ → unvalidated",
+    "\"Applying GRPO to a flow-matching TTS model (F5-R) …\": 0✓/3?/0✗ → unvalidated",
+    "\"The paper proposes a hybrid training objective com…\": 3✓/0?/0✗ → confirmed",
+    "\"The total training objective is ℒ_total = ℒ_TF + Σ…\": 3✓/0?/0✗ → confirmed",
+    "\"LM-based TTS models suffer from exposure bias beca…\": 0✓/3?/0✗ → unvalidated",
+    "\"Single-codebook TTS LLMs trained without GRPO 'oft…\": 0✓/1?/2✗ → refuted",
+    "\"GRPO training for single-codebook TTS LLMs address…\": 0✓/0?/3✗ → refuted",
+    "\"The GRPO framework 'consistently enhances prosodic…\": 0✓/0?/3✗ → refuted",
+    "\"GRPO RL has not previously been applied to non-aut…\": 0✓/0?/3✗ → refuted",
+    "\"VALL-E frames TTS as a conditional language modell…\": 3✓/0?/0✗ → confirmed",
+    "\"VALL-E preserves speaker emotion and acoustic envi…\": 0✓/3?/0✗ → unvalidated",
+    "\"OZSpeech reformulates optimal-transport conditiona…\": 2✓/0?/1✗ → confirmed",
+    "\"LM-based TTS models suffer from a training-inferen…\": 3✓/0?/0✗ → confirmed",
+    "\"The authors claim the method effectively narrows t…\": 0✓/3?/0✗ → unvalidated",
+    "\"The paper proposes a prompt-guided hybrid training…\": 3✓/0?/0✗ → confirmed",
+    "\"Applying DPO-style preference optimization only at…\": 2✓/1?/0✗ → confirmed",
+    "\"Speaker drift — a gradual shift in perceived speak…\": 0✓/3?/0✗ → unvalidated",
+    "\"EASPO achieves an emotion similarity score of 99.1…\": 0✓/0?/3✗ → refuted",
+    "\"CoMoSpeech applies consistency distillation from a…\": 1✓/2?/0✗ → unvalidated",
+    "\"Fine-tuning a single-speaker TTS model on as littl…\": 0✓/3?/0✗ → unvalidated",
+    "\"OZSpeech reduces word error rate by a factor of 1.…\": 0✓/2?/1✗ → unvalidated",
+    "Appeals: 5 refuted primary-source claim(s) → 1 Opus vote each",
+    "appeal OVERTURNED → unvalidated: \"Existing TTS systems predominantly focus on single…\"",
+    "appeal OVERTURNED → confirmed: \"Single-codebook TTS LLMs trained without GRPO 'oft…\"",
+    "appeal OVERTURNED → confirmed: \"F5-TTS does not implement any long-form or chunk-c…\"",
+    "appeal OVERTURNED → unvalidated: \"GRPO training for single-codebook TTS LLMs address…\"",
+    "appeal OVERTURNED → unvalidated: \"GRPO RL has not previously been applied to non-aut…\"",
+    "Verify done: 30 claims → 15 confirmed, 13 unvalidated leads, 2 refuted"
+  ],
+  "result": {
+    "question": "For generating long-form (45-60 min) single-narrator podcast audio that reproduces a specific speaker's voice AND prosodic style (concrete case: Dan Carlin, Hardcore History — ~73 h of clean single-speaker audio with transcripts available), is training a custom per-speaker, chunk-conditioned TTS model the right approach, and how should it be built? Sub-questions: (1) Soundness and prior art of chunk-conditioned training [input = current chunk's text, optionally + previous chunk's text; conditioning = previous chunk's audio or preceding audio window; output = current chunk's audio] — who has tried it (VALL-E-style continuation, ElevenLabs request stitching, Higgs Audio auto-conditioned chunking, context/paragraph-aware TTS literature), with what measured results and failure modes over many consecutive chunks? (2) Which model families implement this conditioning natively — AR codec LMs (VALL-E, Fish DualAR, Higgs), flow-matching/diffusion infilling models (Voicebox, E2-TTS, F5-TTS, NaturalSpeech 2/3), masked-token models (SoundStorm, MaskGCT), hybrids (CosyVoice 2/3) — and what is the comparative evidence on long-form stability and expressiveness? Include exact training objectives (mathematical form) where published. (3) Can diffusion, flow matching, or one-step generators (consistency/distillation, and specifically Drifting — Deng, Li, Li, Du, He 2026, arXiv 2602.04770 — has ANYONE applied it to audio/TTS?) serve as the per-speaker training backbone? (4) Why does SFT/LoRA on single-speaker data collapse prosodic variance to the mean, and which objectives preserve/enhance expressiveness — RLHF/GRPO for TTS (e.g. Seed-TTS RL, Fish S2 GRPO), DPO/preference optimization for speech (SpeechAlign, UNO), adversarial losses, temperature/sampling strategies? Quantified evidence preferred. (5) From-scratch per-speaker training vs fine-tuning a pre-trained base at ~73 h of data: data scaling evidence for TTS naturalness/prosody (classical single-speaker systems like VITS/Tacotron trained on 20-100 h vs modern 100k-h zero-shot models), which open-weight bases are explicitly designed for per-speaker fine-tuning, catastrophic forgetting and destruction of RL alignment during SFT. (6) Hardware: verified NVIDIA DGX Spark specs (GB10 Grace Blackwell, 128 GB unified LPDDR5x, ~273 GB/s memory bandwidth, ~1 PFLOP sparse FP4, price ~$3,999-4,299) and real-world reports of training/fine-tuning throughput on it — is it sufficient to (a) train a 100-500M-param single-speaker TTS from scratch on 73 h, (b) LoRA or full-SFT a 0.5-8B TTS base, (c) train a 300M-1B flow-matching DiT decoder — vs renting cloud A100-40GB spot (~$1.20/hr)? Context the report must respect: free/open-weights models only (CC-BY-NC acceptable for evaluation, not production); the researcher already established that the target speaker's prosody is a continuous manifold with NO discrete style clusters (emotion2vec + HDBSCAN: 0 clusters), that 16 SFT/LoRA style experiments across Fish S2, CosyVoice2-0.5B LoRA, and StyleTTS2 all produced flat style (voice timbre succeeds at WavLM cosine 0.906 but expressive range collapses), and that chained inference-time conditioning (ICL with ~20-word chunks) suffers exposure-bias drift on 30+ min audio; the researcher has hands-on experience training latent-space flow-matching, diffusion, and Drifting generators (knows Drifting's n_+=1 positive-side degeneracy firsthand) in an encoder-processor-decoder framework, so the report should map TTS architectures onto that mental model where it clarifies.",
+    "caveats": "SOURCE-QUALITY AND TIME-SENSITIVITY CAVEATS. (1) Mixed peer-review status. Several CONFIRMED findings rest on peer-reviewed venues — arXiv:2509.18531 \"No Verifiable Reward for Prosody\" (ICASSP 2026), arXiv:2211.02336 (ICASSP 2023, IEEE Xplore 10096247), arXiv:2505.12800 OZSpeech (ACL 2025), arXiv:2509.25416 EASPO (ICASSP 2026). Others are arXiv preprints with no journal/conference acceptance noted: arXiv:2509.17021 (the exposure-bias / hybrid-training paper, Sept 2025, 5 pages), arXiv:2410.06885 F5-TTS (preprint version cited; note an ACL 2025 version also exists), arXiv:2301.02111 VALL-E (\"Working in progress\"). For the preprint-backed findings the claims are scoped to \"the paper proposes / states / uses X\" or to restatements of standard ML theory (teacher-forcing exposure bias dates to Bengio et al. 2015 scheduled sampling), so the lower source authority is acceptable for those narrow claims but NOT for treating the preprints' efficacy results as replicated. (2) Single-implementation results, not universal laws. The GRPO prosody-collapse and speaker-similarity-reward-destabilization numbers (CER 2.20%/ELO 753.7; CER inflating to 42.63%) are from one system on one dataset (Korean call-center, KoCC-TTS); a companion paper (arXiv:2511.21270, itself an unreviewed preprint in the leads) reports a multi-reward GRPO that avoids the instability, so \"speaker-sim reward destabilizes GRPO\" is implementation-specific, not a guarantee. (3) Direct relevance to the concrete case (Dan Carlin, ~73 h, prosody-as-continuous-manifold) is partial. The corpus confirms (a) the mechanism by which SFT/RL-on-verifiable-proxies flatten prosody, which corroborates the researcher's own 16-experiment collapse finding, and (b) that exposure-bias drift in autoregressive codec LMs is real and is the documented cause of long-form degradation — directly matching the researcher's chained-ICL drift observation. It does NOT contain a confirmed end-to-end recipe for a from-scratch per-speaker chunk-conditioned model at 73 h, nor any confirmed long-form (45-60 min) stability benchmark. (4) NO sources were found/confirmed for major parts of the research question: Drifting (arXiv 2602.04770) applied to audio/TTS — ZERO sources, neither confirmed nor refuted; DGX Spark / GB10 hardware specs and training-throughput reports — ZERO sources; Higgs Audio auto-conditioned chunking, ElevenLabs request stitching, Fish DualAR/Seed-TTS-RL/Fish-S2-GRPO specifics, SpeechAlign/UNO, SoundStorm/MaskGCT/Voicebox/E2-TTS/NaturalSpeech2-3, VITS/Tacotron data-scaling, catastrophic forgetting of RL alignment under SFT — NONE appear in the confirmed set or even the leads. Their absence here is a gap in this verification pass, NOT evidence they do not exist or are false. (5) Time-sensitivity: this is a fast-moving area (most sources Sept 2025-2026); \"no successful RL-on-NAR-TTS before X\" type claims (lead [18]) are self-asserted novelty that decays quickly. (6) The two REFUTED claims (broad \"GRPO consistently enhances...\" from 2511.21270, and EASPO's specific emotion/prosody-similarity superiority numbers from 2509.25416) failed verification 0/0/3 and must not be relied on.",
+    "summary": "The verified evidence does not deliver a single decisive yes/no on \"train a custom per-speaker chunk-conditioned TTS,\" but it strongly confirms the failure mechanisms that motivate the question and points to which design levers matter. CONFIRMED: (a) the chunk/context-conditioned idea has real peer-reviewed prior art — an ICASSP 2023 audiobook system (arXiv:2211.02336) conditions prosody prediction on the preceding acoustic chunk plus bilateral text context to produce context-dependent prosody; (b) the dominant long-form failure mode of autoregressive codec-LM TTS (the VALL-E family, arXiv:2301.02111) is exposure bias — training on ground-truth token prefixes but inferring on self-generated tokens — which is documented to degrade long-form quality and is mitigated by hybrid teacher-forcing/free-running training (arXiv:2509.17021), directly explaining the researcher's chained-ICL drift on 30+ min audio; and (c) the prosody-collapse-to-the-mean problem is mechanistically explained and quantified for RL/preference methods — optimizing a verifiable proxy (CER) via GRPO yields best intelligibility (CER 2.20%) but worst human preference (ELO 753.7) and measurable pitch-variance collapse, and naively bolting a speaker-similarity reward on to fix it destabilizes training (CER 2.2%->42.63%) (ICASSP 2026, arXiv:2509.18531); endpoint-only DPO gives sparse supervision for gradually varying prosody (ICASSP 2026, arXiv:2509.25416). On the generator backbone, flow-matching is confirmed viable: F5-TTS uses optimal-transport conditional flow matching (arXiv:2410.06885), and OZSpeech (ACL 2025, arXiv:2505.12800) shows OT-CFM can be reformulated to single-step (NFE=1, RTF 0.05 at 145M params) by learning a non-Gaussian prior — evidence a small one-step flow decoder is feasible. The practical implication: a custom per-speaker model is defensible, but the binding constraints are NOT timbre (already solved at WavLM cosine 0.906) — they are choosing a conditioning/training objective that avoids exposure-bias drift over many chunks and avoids proxy-reward prosody collapse; the literature here favors hybrid (free-running) training and preference signals that are not purely intelligibility-based over plain SFT/LoRA, and supports flow-matching decoders as a sound backbone.",
+    "findings": [
+      {
+        "claim": "Chunk/context-conditioned TTS for long-form audio has concrete peer-reviewed prior art: an audiobook TTS system conditions prosody prediction on both the preceding ACOUSTIC chunk and bilateral (preceding + following) TEXT context, producing context-dependent prosody. This is the closest published instantiation of the proposed scheme (input = current chunk text + neighbor text context; conditioning = preceding audio) and it is a multi-speaker Japanese audiobook system.",
+        "confidence": "high",
+        "sources": [
+          "https://arxiv.org/abs/2211.02336"
+        ],
+        "evidence": "Confirmed claim [6], 3/0/0 unanimous, peer-reviewed (IEEE ICASSP 2023, Xplore doc 10096247). Title: 'Improving Speech Prosody of Audiobook TTS with Acoustic and Textual Contexts.' Abstract verbatim: 'an acoustic context encoder and a textual context encoder to aggregate context information and feeds it to the TTS model, which enables the model to predict context-dependent prosody.' Directly answers sub-question (1) on prior art for chunk/context-conditioned prosody. NOTE the architecture conditions a prosody PREDICTOR on context (not full-waveform continuation), and the long-form multi-chunk stability over 45-60 min was not part of the verified evidence.",
+        "vote": "3/0/0"
+      },
+      {
+        "claim": "Autoregressive codec-LM TTS (the VALL-E family) frames TTS as conditional language modeling over discrete neural-codec tokens conditioned on an acoustic prompt (3-second zero-shot cloning). This is the model family that natively implements prompt/continuation-style conditioning in sub-question (2).",
+        "confidence": "high",
+        "sources": [
+          "https://arxiv.org/abs/2301.02111"
+        ],
+        "evidence": "Confirmed claim [10], 3/0/0 unanimous. Primary source states verbatim: 'we train a neural codec language model (called Vall-E) using discrete codes ... and regard TTS as a conditional language modeling task rather than continuous signal regression,' and synthesizes 'with only a 3-second enrolled recording ... as an acoustic prompt.' Corroborated by multiple downstream works (VALL-E 2, VALL-E R). Caveat: source is a 'Working in progress' preprint; claim is about its own stated architecture, for which it is adequate authority.",
+        "vote": "3/0/0"
+      },
+      {
+        "claim": "The dominant cause of long-form quality degradation in LM-based (autoregressive codec) TTS is EXPOSURE BIAS: training conditions on ground-truth token prefixes (teacher forcing) while inference must condition on self-generated tokens, and this train/inference mismatch accumulates error over long generations. This is the documented mechanism behind the researcher's observed chained-ICL drift over 30+ minutes.",
+        "confidence": "high",
+        "sources": [
+          "https://arxiv.org/abs/2509.17021",
+          "https://arxiv.org/html/2509.17021v1"
+        ],
+        "evidence": "Merge of confirmed claims [2] and [12], both 3/0/0 unanimous, same primary source. Paper ('Bridging the gap between training and inference in LM-based TTS models'): 'In training, TTS models use ground-truth (GT) tokens as prefixes to predict the next token, while in inference these tokens are not available.' Quantitative support: Fig.3 token-accuracy gap; Table 1 CosyVoice2 WER 6.23->4.21 and SIM 0.74->0.78 when exposure bias is addressed, larger gains on longer sequences. The underlying teacher-forcing/exposure-bias mechanism is established ML theory (Bengio et al. 2015 scheduled sampling), so the preprint status is acceptable for THIS claim. Independently corroborated by ReflexFlow (arXiv:2512.04904) showing exposure bias even in flow-matching models.",
+        "vote": "3/0/0"
+      },
+      {
+        "claim": "Exposure-bias drift in LM-based TTS can be mitigated by HYBRID training that mixes teacher forcing with free-running (model-generated tokens), iteratively feeding the model its own predictions to simulate inference, with a prompt-protection strategy preserving early tokens for stability. Published training objective: L_total = L_TF + sum_n w_n * L_FR^(n), where the free-running term conditions on a ground-truth prefix up to step T1 then on predicted tokens thereafter.",
+        "confidence": "high",
+        "sources": [
+          "https://arxiv.org/abs/2509.17021",
+          "https://arxiv.org/html/2509.17021v1"
+        ],
+        "evidence": "Merge of confirmed claims [3], [7], [8], [13] (all 3/0/0 unanimous, same source). Paper proposes a 'prompt-guided hybrid training scheme combining Teacher forcing (using ground-truth tokens) and Free running (using self-generated tokens).' Objective verbatim: L_total = L_TF + sum_{n=1..N} w_n L_FR^(n); free-running loss form log P(y_t | y_{i<T1}^{gt}, y_{T1<i<t}^{pred}, X). 'Prompt protection' randomly replaces starting speech tokens with GT tokens in later iterations. Directly relevant to sub-question (4)/(1): a concrete objective that reduces drift over consecutive chunks. CAVEAT: efficacy is self-reported in an unreplicated preprint; the OBJECTIVE FORM and the PROPOSAL are confirmed, the at-scale effectiveness is not independently replicated (see lead [24]).",
+        "vote": "3/0/0"
+      },
+      {
+        "claim": "Optimizing a TTS model with RL (GRPO) on a verifiable proxy reward — transcription accuracy / CER — collapses prosodic expressiveness: it achieves the BEST intelligibility (CER 2.20%) but the WORST human preference (ELO 753.7) and measurably reduced log-F0 (pitch) variability, i.e., near-monotone speech. This is the mechanistic explanation for why proxy-driven objectives flatten style toward the mean (sub-question 4).",
+        "confidence": "high",
+        "sources": [
+          "https://arxiv.org/html/2509.18531"
+        ],
+        "evidence": "Confirmed claim [4], 3/0/0 unanimous, peer-reviewed (ICASSP 2026, 'No Verifiable Reward for Prosody'). Table 1: GRPO(clean) CER=2.20%, ELO=753.7. Paper: 'GRPO trained on transcription-centric signals (CER/Whisper-NLL) predictably optimizes what is measured—intelligibility—while collapsing what is not—prosodic variation—into near-monotone speech'; Sec 4.3 reports reduced log-F0 spread. Independently corroborated by arXiv:2511.21270. Strongly aligns with the researcher's own finding that 16 SFT/LoRA experiments preserved timbre (WavLM 0.906) but collapsed expressive range.",
+        "vote": "3/0/0"
+      },
+      {
+        "claim": "Naively adding a speaker-similarity reward to GRPO to counteract the monotonicity collapse DESTABILIZES training, causing degenerate behaviors (failure to emit end-of-sequence tokens) and inflating CER from ~2.2% to 42.63%. Reward design for prosody is non-trivial; the obvious fix backfires in at least one published implementation.",
+        "confidence": "high",
+        "sources": [
+          "https://arxiv.org/html/2509.18531"
+        ],
+        "evidence": "Confirmed claim [5], 3/0/0 unanimous, peer-reviewed (ICASSP 2026). Table 1: GRPO(clean) CER=2.20% vs GRPO-sim CER=42.63%. Paper: the speaker-similarity extension 'destabilized training' with 'degenerate behaviors where the model generated excessively long outputs without producing an end-of-sequence token.' CAVEAT: this is implementation-specific — a companion preprint (arXiv:2511.21270, see leads) reports a multi-reward GRPO that incorporates speaker similarity WITHOUT this instability, so the finding is 'this can happen,' not a universal law.",
+        "vote": "3/0/0"
+      },
+      {
+        "claim": "Endpoint-only DPO / preference optimization (attaching the preference signal only at the final diffusion step) provides SPARSE supervision for gradually varying prosodic/emotional cues, a recognized limitation of standard diffusion-DPO for expressive speech. Preference signals for prosody likely need to be applied across the generation trajectory, not just at the endpoint.",
+        "confidence": "high",
+        "sources": [
+          "https://arxiv.org/html/2509.25416"
+        ],
+        "evidence": "Confirmed claim [14], 2/1/0, peer-reviewed (ICASSP 2026, EASPO paper). Verbatim: 'Attaching preference only at the endpoint yields sparse supervision for gradually varying cues.' Critiques endpoint-only EmoDPO on diffusion TTS. Corroborated by arXiv:2509.18531 addressing the same prosody-under-RL/DPO gap. Relevant to sub-question (4) on which preference objectives preserve expressiveness. NOTE: EASPO's specific superiority NUMBERS (emotion-sim 99.15, prosody-sim 3.89) were REFUTED 0/0/3 and are excluded; only the limitation-of-endpoint-DPO claim is confirmed.",
+        "vote": "2/1/0"
+      },
+      {
+        "claim": "Flow matching is a sound, published generator backbone for TTS: F5-TTS trains a vector field with optimal-transport conditional flow matching, objective L_CFM(theta) = E_{t,q(x1),p(x0)} || v_t((1-t)x0 + t*x1) - (x1 - x0) ||^2 (linear OT interpolation path, constant target vector x1-x0). This maps onto the researcher's encoder-processor-decoder / latent flow-matching mental model.",
+        "confidence": "high",
+        "sources": [
+          "https://arxiv.org/html/2410.06885v1"
+        ],
+        "evidence": "Confirmed claim [0], 3/0/0 unanimous. Formula reproduced verbatim from the primary source; it is the standard CFM-OT objective (Lipman et al. 2022 / Albergo & Vanden-Eijnden 2022). Answers sub-question (2)/(3): a concrete, widely-used flow-matching TTS objective. Caveat: cited preprint version; an ACL 2025 version also exists.",
+        "vote": "3/0/0"
+      },
+      {
+        "claim": "One-step / few-step flow-matching generation is feasible for TTS at small parameter counts: OZSpeech reformulates OT-CFM for single-step (NFE=1) sampling by replacing the Gaussian prior with a LEARNED prior approximating the target distribution, reaching RTF=0.05 at 145M params versus F5-TTS RTF=0.70 at 336M params with NFE=32. Evidence that a compact one-step flow decoder (relevant to consistency/distillation and to a small per-speaker backbone) is achievable.",
+        "confidence": "high",
+        "sources": [
+          "https://arxiv.org/html/2505.12800v1"
+        ],
+        "evidence": "Confirmed claim [11], 2/0/1, peer-reviewed (ACL 2025, DOI 10.18653/v1/2025.acl-long.1043). All numbers from paper Table 2: OZSpeech RTF=0.05/145M/NFE=1; F5-TTS RTF=0.70/336M/NFE=32. Method: learned non-Gaussian prior enabling single-step sampling. Directly addresses sub-question (3) on one-step generators as a backbone. CAVEAT: the broader head-to-head WER-superiority claim from this same paper (lead [23]) is confounded by a 190x training-data disparity (OZSpeech 500h vs F5-TTS 95,000h) and is only an UNVALIDATED lead — this finding is restricted to the architecture/speed/NFE result, not the quality-superiority claim.",
+        "vote": "2/0/1"
+      },
+      {
+        "claim": "F5-TTS as PUBLISHED implements no chunk-conditioned or long-form inference strategy and no per-speaker fine-tuning: generation duration is estimated from a character-count ratio, and speaker adaptation is zero-shot prompt-based only. Out of the box it is a single-utterance (~30s) zero-shot model, not a long-form chunk-conditioned system.",
+        "confidence": "high",
+        "sources": [
+          "https://arxiv.org/html/2410.06885v1"
+        ],
+        "evidence": "Confirmed claim [1], 0/0/3 then APPEALED and upheld (high confidence). Primary source verbatim: 'we simply estimate the duration based on the ratio of the number of characters in y_gen and y_ref'; full-text search found no 'long-form', 'chunk', 'concatenate', or prior-audio conditioning. Carefully scoped to the PAPER's contents — it does NOT claim F5-TTS cannot be fine-tuned, and the later SWivid/F5-TTS codebase added a Gradio fine-tune UI and a naive split-and-stitch utility (which is NOT the chunk-CONDITIONED scheme in the research question). Relevant to sub-question (2): popular flow-matching bases do not natively give you long-form chunk conditioning.",
+        "vote": "0/0/3 (appealed, upheld)"
+      },
+      {
+        "claim": "Single-codebook autoregressive TTS LLMs trained with standard SFT (no RL) exhibit unstable prosody, speaker drift, and degraded naturalness; an SFT-only baseline measurably underperforms (e.g., MOS 3.68->4.25 ZH, 3.57->4.12 EN; SIM 0.684->0.758, 0.574->0.672 once RL is added). Standard single-speaker SFT alone is a documented contributor to the prosody/identity-stability failure modes the researcher observed.",
+        "confidence": "medium",
+        "sources": [
+          "https://arxiv.org/abs/2511.21270"
+        ],
+        "evidence": "Confirmed claim [9], 0/1/2 then APPEALED and upheld. arXiv:2511.21270 abstract verbatim: single-codebook TTS LLMs 'often exhibit unstable prosody, speaker drift, and degraded naturalness'; Table 2 SFT-baseline (LLaSA+SFT) scores worst vs GRPO. The inference 'standard SFT produces these' is appropriately hedged with 'implying.' CONFIDENCE MEDIUM because the source is an unreviewed 4-page preprint (the BROADER efficacy claim from the same paper was REFUTED 0/0/3), so use the failure-mode characterization, not the paper's GRPO-success numbers, as load-bearing.",
+        "vote": "0/1/2 (appealed, upheld)"
+      }
+    ],
+    "leads": [
+      {
+        "claim": "Existing TTS predominantly focuses on single-sentence synthesis and lacks adequate contextual modeling for coherent long-form audiobook generation; Audiobook-CC adds a context mechanism for contextual consistency.",
+        "sources": [
+          "https://arxiv.org/abs/2509.17516"
+        ],
+        "deficiency": "Faithful restatement of the abstract, but the 'field lacks contextual modeling' line is the authors' self-serving motivational framing in an unreviewed preprint, partly undercut by concurrent long-context TTS work (e.g. arXiv:2508.14713). Adequate only for 'Audiobook-CC proposes a context mechanism,' not for the field-wide generalization. Performance/baseline numbers unreplicated."
+      },
+      {
+        "claim": "Iterative DPO with ~200 human-labeled preference pairs per round restores prosodic variation, reaching the highest human-preference ELO (1190.1, Round 2) at competitive CER (3.60%), and on naturalness outperforms commercial systems (ElevenLabs, Supertone, GPT-4o).",
+        "sources": [
+          "https://arxiv.org/html/2509.18531"
+        ],
+        "deficiency": "Numbers are correct (ICASSP 2026 peer-reviewed) but the claim omits domain-critical context: all evaluation is on KoCC-TTS, a 50-sample Korean call-center set, so the commercial-system comparison reflects domain fit, not absolute naturalness; and ELO is non-monotone (Round 3 drops to 1064.2, below channel-base 1150.1). Verdict was unvalidated as stated due to decontextualized overreach. The CORE 'iterative DPO restores prosodic variance' direction is promising for sub-question (4) and worth following up with the in-domain caveat."
+      },
+      {
+        "claim": "Conditioning TTS on a preceding acoustic context encoder PLUS a bilateral textual context encoder significantly outperforms prior single-modality / unilateral-context approaches on audiobook prosody.",
+        "sources": [
+          "https://arxiv.org/abs/2211.02336"
+        ],
+        "deficiency": "Source is peer-reviewed (ICASSP 2023) and the abstract does say 'significantly outperforms two previous works,' but the full PDF body (actual MOS / objective prosody numbers / significance tests) could not be retrieved, and the claim over-generalizes two named baselines to a whole class. The EXISTENCE of the architecture is a confirmed finding (see findings); only the quantified-superiority magnitude is an unvalidated lead."
+      },
+      {
+        "claim": "GRPO RL had no prior successful application to non-autoregressive (flow-matching) TTS; F5R-TTS is the first reported successful case.",
+        "sources": [
+          "https://arxiv.org/html/2504.02407v3"
+        ],
+        "deficiency": "Self-asserted novelty/'first' claim resting solely on the originating authors' unreviewed preprint, no independent corroboration of 'first' status, and narrows the paper's broader 'no RL in NAR-TTS' statement to GRPO specifically. Time-sensitive novelty claims decay fast. Relevant to sub-question (3)/(4): RL on flow-matching backbones is being attempted."
+      },
+      {
+        "claim": "Applying GRPO to a flow-matching TTS model (F5-R) reduces WER 29.5% relative (2.10%->1.48%) and raises speaker similarity 4.6% relative (0.698->0.730) on a general test set vs baseline F5-TTS.",
+        "sources": [
+          "https://arxiv.org/html/2504.02407v3"
+        ],
+        "deficiency": "Numbers match the paper's Table 1 but the source is an unreplicated, non-peer-reviewed preprint with self-reported results only; the attached supporting quote also conflated general-set and hard-set figures. Promising quantitative evidence that RL can improve a flow-matching TTS without the AR-GRPO instability, but needs independent replication."
+      },
+      {
+        "claim": "Exposure bias in LM-based TTS manifests specifically as accelerated speech, EOS misprediction, and prosodic flatness.",
+        "sources": [
+          "https://arxiv.org/html/2509.17021v1"
+        ],
+        "deficiency": "The three-symptom enumeration is stated only in this single unreviewed preprint. Independent literature (RALL-E, VALL-T, VALL-E R) corroborates the repetition/early-stop symptoms but attributes them to alignment failure rather than teacher-forcing specifically, and attributes prosodic flatness to mode collapse from limited expressive data rather than the token mismatch. The GENERAL exposure-bias mechanism IS a confirmed finding; only this specific three-symptom causal attribution is a lead."
+      },
+      {
+        "claim": "Multi-reward GRPO for single-codebook TTS combines intelligibility + speaker similarity + duration-consistency (length penalty) + decoding-stability (entropy regularization) + prosody-alignment (external LLM predicting pause structure via in-context learning).",
+        "sources": [
+          "https://arxiv.org/abs/2511.21270"
+        ],
+        "deficiency": "Faithful restatement of the abstract (with a minor four-vs-five reward counting slip) but the source is a 4-page unreviewed preprint making an efficacy claim with no peer review or replication; the paper's broad 'consistently enhances...' claim was separately REFUTED 0/0/3. Useful as a menu of prosody-aware reward components to investigate, not as established efficacy."
+      },
+      {
+        "claim": "VALL-E preserves speaker emotion and acoustic environment from the prompt (not just timbre), implying prosodic conditioning carries through codec-token prediction.",
+        "sources": [
+          "https://arxiv.org/abs/2301.02111"
+        ],
+        "deficiency": "The quote exists but the source is an informal 'work in progress' preprint with only demo-sample (not metric) backing, and the claim adds a mechanistic inference the paper never asserts. Actively contradicted by follow-up: VALL-E R (arXiv:2406.07855) reports VALL-E cannot independently control prosody beyond the prompt and declines most with emotional speakers; EMO-Codec (arXiv:2407.15458) shows codec resynthesis degrades emotion. Treat the strong prosody-carries-through form as doubtful, not established."
+      },
+      {
+        "claim": "OZSpeech reduces WER by 1.8-6.8x over VALL-E, NaturalSpeech2, and F5-TTS at 5s prompt length and is ~3x faster than F5-TTS.",
+        "sources": [
+          "https://arxiv.org/html/2505.12800v1"
+        ],
+        "deficiency": "Numbers are literally in the paper but the quality comparison is confounded: OZSpeech trained on 500h vs the F5-TTS checkpoint's 95,000h (190x); authors' own 500h F5-TTS retrain collapsed (WER>0.95) and was excluded. Presented as general superiority but is a data-constrained-regime result; unreplicated preprint. The speed/NFE/param facts are a confirmed finding; this quality-superiority framing is the lead."
+      },
+      {
+        "claim": "The hybrid-training method 'effectively narrows the training-inference gap, thereby improving the quality of synthesized long-form speech.'",
+        "sources": [
+          "https://arxiv.org/abs/2509.17021"
+        ],
+        "deficiency": "Accurately characterizes the abstract (which gives no metrics there), but the effectiveness assertion rests on a single unreplicated 5-page preprint; body results (WER 6.23->4.21, SIM 0.74->0.78 on LibriSpeech test-clean with CosyVoice2) are self-reported only. The PROPOSAL and OBJECTIVE FORM are confirmed findings; the at-scale EFFICACY is the lead awaiting replication."
+      },
+      {
+        "claim": "Fine-tuning a single-speaker TTS on as little as 30 minutes of data can match training from scratch on 27+ hours.",
+        "sources": [
+          "https://arxiv.org/abs/2110.05798"
+        ],
+        "deficiency": "Quote is verbatim but 'comparable performance' is defined ONLY as naturalness (MOS) and voice/timbre similarity, NOT prosodic expressiveness or dynamic range — exactly the dimension the research question (Carlin prosody) cares about and exactly where the researcher's own 16 experiments collapsed despite far more data. Also an unconfirmed Interspeech-2022 submission. Directly relevant to sub-question (5) data-scaling but scope-mismatched for style fidelity; treat as 'timbre transfers cheaply, prosody does not.'"
+      },
+      {
+        "claim": "Speaker drift (gradual within-utterance shift in perceived speaker identity) is an underexplored phenomenon, problematic in long-form/interactive TTS, especially in diffusion-based models.",
+        "sources": [
+          "https://arxiv.org/abs/2604.06327"
+        ],
+        "deficiency": "Peer-reviewed (ICASSP 2026) and the core phenomenon is real, but the 'especially diffusion-based models' attribution overreaches: the paper merely uses a diffusion model to build its benchmark and provides no AR-vs-diffusion comparative ablation; the phenomenon occurs even with a fixed speaker embedding. The 'underexplored' framing is the paper's own novelty self-assertion; prior long-form-consistency work (VoiceStar, JoyVoice, VibeVoice) treats the same issue under other names. Relevant to sub-question (1)/(2) long-form stability, but do not attribute drift specifically to diffusion."
+      },
+      {
+        "claim": "CoMoSpeech applies consistency distillation from a diffusion teacher, yielding quality better than or comparable to multi-step diffusion baselines for speech and singing.",
+        "sources": [
+          "https://dl.acm.org/doi/10.1145/3581783.3612061"
+        ],
+        "deficiency": "Peer-reviewed (ACM MM 2023) and the abstract supports 'better or comparable,' but the supplied supporting quote was decontextualized: the distilled one-step model actually ranks third (teacher highest MOS, then Grad-TTS, then distilled CoMoSpeech), beating only faster competitors (ProDiff, DiffGAN-TTS), not the multi-step teacher. No independent replication cited. Relevant to sub-question (3) on consistency/distillation one-step generators as a backbone, with the realistic caveat that one-step trades some quality vs the multi-step teacher."
+      }
+    ],
+    "openQuestions": [
+      "Drifting (Deng, Li, Li, Du, He 2026, arXiv 2602.04770) applied to audio/TTS: ZERO sources surfaced in this verification pass — neither confirming nor refuting any audio/TTS application. Unanswered whether anyone has used Drifting (or its one-step/degeneracy behavior, including the n_+=1 positive-side degeneracy the researcher knows firsthand) as a TTS generator backbone. Needs a dedicated targeted search.",
+      "NVIDIA DGX Spark / GB10 Grace Blackwell hardware: ZERO sources surfaced on the verified specs (128GB unified LPDDR5x, ~273 GB/s bandwidth, ~1 PFLOP sparse FP4, ~$3,999-4,299) or on any real-world training/fine-tuning throughput report. The (a) train-100-500M-from-scratch-on-73h, (b) LoRA/full-SFT a 0.5-8B base, (c) train a 300M-1B flow-matching DiT vs cloud A100-40GB spot (~$1.20/hr) comparison is completely unanswered by the verified evidence.",
+      "From-scratch per-speaker training vs fine-tuning a pre-trained base AT ~73 h, measured on PROSODY/expressive variance (not just MOS/timbre): no confirmed data-scaling curve was found. The one data-scaling source (arXiv:2110.05798) measured only naturalness/timbre. Also unanswered: catastrophic forgetting and destruction of RL alignment when SFT-ing an RL-aligned base, and which open-weight bases are explicitly designed for per-speaker fine-tuning.",
+      "No confirmed end-to-end long-form (45-60 min) STABILITY benchmark for ANY architecture, and no head-to-head expressiveness comparison across the model families in sub-question (2) (AR codec LMs vs flow/diffusion infilling vs masked-token vs hybrids like CosyVoice 2/3). Several specific systems named in the question (Higgs auto-conditioned chunking, ElevenLabs request stitching, Fish DualAR/S2-GRPO, Seed-TTS RL, SpeechAlign, UNO, SoundStorm, MaskGCT, Voicebox, E2-TTS, NaturalSpeech 2/3) produced no confirmed claims or leads here and remain open."
+    ],
+    "refuted": [
+      {
+        "claim": "The GRPO framework 'consistently enhances prosodic stability, speaker similarity, and overall speech naturalness' across varying data sizes and model scales.",
+        "tally": "0✓/0?/3✗",
+        "source": "https://arxiv.org/abs/2511.21270",
+        "appealed": false
+      },
+      {
+        "claim": "EASPO achieves an emotion similarity score of 99.15 and prosody similarity of 3.89, outperforming the prior best (98.59 and 3.78 respectively) on a diffusion TTS model, demonstrating that stepwise preference optimization measurably improves expressive range over baseline methods.",
+        "tally": "0✓/0?/3✗",
+        "source": "https://arxiv.org/html/2509.25416",
+        "appealed": false
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://arxiv.org/abs/2509.17516",
+        "quality": "primary",
+        "angle": "chunk-conditioned-prior-art",
+        "claimCount": 4
+      },
+      {
+        "url": "https://arxiv.org/html/2410.06885v1",
+        "quality": "primary",
+        "angle": "fm-diffusion-tts",
+        "claimCount": 4
+      },
+      {
+        "url": "https://arxiv.org/abs/2509.17021",
+        "quality": "primary",
+        "angle": "exposure-bias-fixes",
+        "claimCount": 3
+      },
+      {
+        "url": "https://arxiv.org/html/2509.18531",
+        "quality": "primary",
+        "angle": "anti-collapse-objectives",
+        "claimCount": 4
+      },
+      {
+        "url": "https://github.com/yl4579/StyleTTS2/discussions/81",
+        "quality": "forum",
+        "angle": "per-speaker-data-scaling",
+        "claimCount": 4
+      },
+      {
+        "url": "https://kaitchup.substack.com/p/dgx-spark-use-it-for-fine-tuning",
+        "quality": "blog",
+        "angle": "dgx-spark-feasibility",
+        "claimCount": 3
+      },
+      {
+        "url": "https://arxiv.org/abs/2211.02336",
+        "quality": "primary",
+        "angle": "chunk-conditioned-prior-art",
+        "claimCount": 3
+      },
+      {
+        "url": "https://arxiv.org/html/2504.02407v3",
+        "quality": "primary",
+        "angle": "fm-diffusion-tts",
+        "claimCount": 4
+      },
+      {
+        "url": "https://arxiv.org/html/2509.17021v1",
+        "quality": "primary",
+        "angle": "exposure-bias-fixes",
+        "claimCount": 5
+      },
+      {
+        "url": "https://arxiv.org/abs/2511.21270",
+        "quality": "primary",
+        "angle": "anti-collapse-objectives",
+        "claimCount": 4
+      },
+      {
+        "url": "https://github.com/yl4579/StyleTTS2/discussions/128",
+        "quality": "forum",
+        "angle": "per-speaker-data-scaling",
+        "claimCount": 3
+      },
+      {
+        "url": "https://github.com/rossingram/Spark-DGX-Benchmark",
+        "quality": "blog",
+        "angle": "dgx-spark-feasibility",
+        "claimCount": 3
+      },
+      {
+        "url": "https://arxiv.org/abs/2301.02111",
+        "quality": "primary",
+        "angle": "chunk-conditioned-prior-art",
+        "claimCount": 4
+      },
+      {
+        "url": "https://arxiv.org/html/2505.12800v1",
+        "quality": "primary",
+        "angle": "fm-diffusion-tts",
+        "claimCount": 4
+      },
+      {
+        "url": "https://arxiv.org/abs/2509.17021",
+        "quality": "primary",
+        "angle": "exposure-bias-fixes",
+        "claimCount": 4
+      },
+      {
+        "url": "https://arxiv.org/html/2509.25416",
+        "quality": "primary",
+        "angle": "anti-collapse-objectives",
+        "claimCount": 4
+      },
+      {
+        "url": "https://arxiv.org/abs/2110.05798",
+        "quality": "primary",
+        "angle": "per-speaker-data-scaling",
+        "claimCount": 2
+      },
+      {
+        "url": "https://intuitionlabs.ai/articles/nvidia-dgx-spark-review",
+        "quality": "blog",
+        "angle": "dgx-spark-feasibility",
+        "claimCount": 4
+      },
+      {
+        "url": "https://arxiv.org/abs/2604.06327",
+        "quality": "primary",
+        "angle": "chunk-conditioned-prior-art",
+        "claimCount": 3
+      },
+      {
+        "url": "https://dl.acm.org/doi/10.1145/3581783.3612061",
+        "quality": "primary",
+        "angle": "fm-diffusion-tts",
+        "claimCount": 3
+      }
+    ],
+    "stats": {
+      "angles": 6,
+      "sourcesFetched": 20,
+      "claimsExtracted": 72,
+      "tangentialDropped": 2,
+      "claimsVerified": 30,
+      "centralClaims": 30,
+      "confirmed": 15,
+      "unvalidated": 13,
+      "killed": 2,
+      "unverified": 0,
+      "appeals": 5,
+      "overturnedOnAppeal": 5,
+      "afterSynthesis": 11,
+      "urlDupes": 0,
+      "budgetDropped": 16,
+      "agentCalls": 122
+    }
+  }
+}

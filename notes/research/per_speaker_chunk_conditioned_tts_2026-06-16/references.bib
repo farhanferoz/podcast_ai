@@ -1,0 +1,326 @@
+% References for "Training a Custom Per-Speaker, Chunk-Conditioned TTS Model".
+% Titles, arXiv identifiers, years and venues were fetched from the arXiv /
+% Semantic Scholar APIs during the deep-research run (2026-06-06); the two
+% foundational additions (DPO, Bradley-Terry) and the two load-bearing-preprint
+% author lists were re-verified against the source on 2026-06-16.
+
+% ---- Generative backbone: drifting, flow matching ----
+@article{deng2026drifting,
+  title   = {Generative Modeling via Drifting},
+  author  = {Deng, and Li, and Li, and Du, and He},
+  year    = {2026},
+  journal = {arXiv preprint arXiv:2602.04770}
+}
+
+@article{xu2026driftse,
+  title   = {Speech Enhancement Based on Drifting Models},
+  author  = {Xu, and Caviedes-Nozal, and Kleijn, W. Bastiaan and Yan, and Olsson, and Kongsgaard},
+  year    = {2026},
+  journal = {arXiv preprint arXiv:2604.24199},
+  note    = {Submitted to Interspeech 2026}
+}
+
+@inproceedings{lipman2023fm,
+  title     = {Flow Matching for Generative Modeling},
+  author    = {Lipman, Yaron and Chen, Ricky T. Q. and Ben-Hamu, Heli and Nickel, Maximilian and Le, Matthew},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2023},
+  note      = {arXiv:2210.02747}
+}
+
+@article{kgdrifting2026,
+  title   = {Kernel-Gradient Drifting Models},
+  author  = {Esteban-Casadevall, and others},
+  year    = {2026},
+  journal = {arXiv preprint arXiv:2605.10727}
+}
+
+@article{sinkhorndrifting2026,
+  title   = {Sinkhorn-Drifting Generative Models},
+  year    = {2026},
+  journal = {arXiv preprint arXiv:2603.12366}
+}
+
+@article{gfdrifting2026,
+  title   = {Gradient Flow Drifting: Generative Modeling via Wasserstein Gradient Flows of KDE-Approximated Divergences},
+  year    = {2026},
+  journal = {arXiv preprint arXiv:2603.10592}
+}
+
+% ---- Exposure bias / train-test mismatch ----
+@article{zhang2025bridging,
+  title   = {Bridging the Gap Between Training and Inference in LM-based TTS Models},
+  author  = {Zhang, Ruonan and Mu, Lingzhou and Wu, Xixin and Zhang, Kai},
+  year    = {2025},
+  journal = {arXiv preprint arXiv:2509.17021}
+}
+
+@article{reflexflow2025,
+  title   = {ReflexFlow: Rethinking Learning Objective for Exposure Bias Alleviation in Flow Matching},
+  year    = {2025},
+  journal = {arXiv preprint arXiv:2512.04904}
+}
+
+@inproceedings{bengio2015scheduled,
+  title     = {Scheduled Sampling for Sequence Prediction with Recurrent Neural Networks},
+  author    = {Bengio, Samy and Vinyals, Oriol and Jaitly, Navdeep and Shazeer, Noam},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2015},
+  note      = {arXiv:1506.03099}
+}
+
+@article{selfforcing2025,
+  title   = {Self Forcing: Bridging the Train-Test Gap in Autoregressive Video Diffusion},
+  year    = {2025},
+  journal = {arXiv preprint arXiv:2506.08009}
+}
+
+% ---- Prosody / preference optimization / collapse ----
+@inproceedings{shin2026noreward,
+  title     = {No Verifiable Reward for Prosody: Toward Preference-Guided Prosody Learning in TTS},
+  author    = {Shin, Seungyoun and Ahn, Dongha and Kim, Jiwoo and Jeon, Sungwook},
+  booktitle = {IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)},
+  year      = {2026},
+  note      = {arXiv:2509.18531}
+}
+
+@article{tts2025multireward,
+  title   = {Multi-Reward GRPO for Stable and Prosodic Single-Codebook TTS LLMs at Scale},
+  year    = {2025},
+  journal = {arXiv preprint arXiv:2511.21270}
+}
+
+@inproceedings{easpo2026,
+  title     = {Emotion-Aligned Generation in Diffusion Text-to-Speech Models via Preference-Guided Optimization (EASPO)},
+  booktitle = {IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)},
+  year      = {2026},
+  note      = {arXiv:2509.25416}
+}
+
+@article{f5r2025,
+  title   = {F5R-TTS: Improving Flow-Matching based Text-to-Speech with Group Relative Policy Optimization},
+  year    = {2025},
+  journal = {arXiv preprint arXiv:2504.02407}
+}
+
+@inproceedings{rafailov2023dpo,
+  title     = {Direct Preference Optimization: Your Language Model is Secretly a Reward Model},
+  author    = {Rafailov, Rafael and Sharma, Archit and Mitchell, Eric and Ermon, Stefano and Manning, Christopher D. and Finn, Chelsea},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2023},
+  note      = {arXiv:2305.18290}
+}
+
+@article{bradley1952rank,
+  title   = {Rank Analysis of Incomplete Block Designs: I. The Method of Paired Comparisons},
+  author  = {Bradley, Ralph Allan and Terry, Milton E.},
+  journal = {Biometrika},
+  volume  = {39},
+  number  = {3/4},
+  pages   = {324--345},
+  year    = {1952},
+  doi     = {10.2307/2334029}
+}
+
+% ---- Chunk / context-conditioned long-form TTS ----
+@inproceedings{mitsui2023audiobook,
+  title     = {Improving Speech Prosody of Audiobook Text-to-Speech Synthesis with Acoustic and Textual Contexts},
+  author    = {Mitsui, Kentaro and Koriyama, Tomoki and Saruwatari, Hiroshi and others},
+  booktitle = {IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)},
+  year      = {2023},
+  note      = {arXiv:2211.02336}
+}
+
+@article{audiobookcc2025,
+  title   = {Audiobook-CC: Controllable Long-context Speech Generation for Multicast Audiobook},
+  year    = {2025},
+  journal = {arXiv preprint arXiv:2509.17516}
+}
+
+@inproceedings{longcontext2025memory,
+  title     = {Long-Context Speech Synthesis with Context-Aware Memory},
+  booktitle = {Interspeech},
+  year      = {2025},
+  note      = {arXiv:2508.14713}
+}
+
+@inproceedings{speakerdrift2026,
+  title     = {A Novel Automatic Framework for Speaker Drift Detection in Synthesized Speech},
+  booktitle = {IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)},
+  year      = {2026},
+  note      = {arXiv:2604.06327}
+}
+
+% ---- Model families ----
+@article{wang2023valle,
+  title   = {Neural Codec Language Models are Zero-Shot Text to Speech Synthesizers},
+  author  = {Wang, Chengyi and Chen, Sanyuan and Wu, Yu and others},
+  year    = {2023},
+  journal = {arXiv preprint arXiv:2301.02111},
+  note    = {IEEE TASLP}
+}
+
+@article{valler2024,
+  title   = {VALL-E R: Robust and Efficient Zero-Shot Text-to-Speech Synthesis via Monotonic Alignment},
+  year    = {2024},
+  journal = {arXiv preprint arXiv:2406.07855}
+}
+
+@inproceedings{emocodec2024,
+  title     = {EMO-Codec: An In-Depth Look at Emotion Preservation Capacity of Legacy and Neural Codec Models},
+  booktitle = {APSIPA ASC},
+  year      = {2024},
+  note      = {arXiv:2407.15458}
+}
+
+@inproceedings{ozspeech2025,
+  title     = {OZSpeech: One-step Zero-shot Speech Synthesis with Learned-Prior-Conditioned Flow Matching},
+  booktitle = {Annual Meeting of the Association for Computational Linguistics (ACL)},
+  year      = {2025},
+  note      = {arXiv:2505.12800}
+}
+
+@inproceedings{le2023voicebox,
+  title     = {Voicebox: Text-Guided Multilingual Universal Speech Generation at Scale},
+  author    = {Le, Matthew and Vyas, Apoorv and Shi, Bowen and others},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2023},
+  note      = {arXiv:2306.15687}
+}
+
+@inproceedings{eskimez2024e2,
+  title     = {E2 TTS: Embarrassingly Easy Fully Non-Autoregressive Zero-Shot TTS},
+  author    = {Eskimez, Sefik Emre and Wang, Xiaofei and Thakker, Manthan and others},
+  booktitle = {IEEE Spoken Language Technology Workshop (SLT)},
+  year      = {2024},
+  note      = {arXiv:2406.18009}
+}
+
+@inproceedings{chen2024f5,
+  title     = {F5-TTS: A Fairytaler that Fakes Fluent and Faithful Speech with Flow Matching},
+  author    = {Chen, Yushen and Niu, Zhikang and Ma, Ziyang and others},
+  booktitle = {Annual Meeting of the Association for Computational Linguistics (ACL)},
+  year      = {2025},
+  note      = {arXiv:2410.06885}
+}
+
+@inproceedings{wang2024maskgct,
+  title     = {MaskGCT: Zero-Shot Text-to-Speech with Masked Generative Codec Transformer},
+  author    = {Wang, Yuancheng and Zhan, Haoyue and Liu, Liwei and others},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2025},
+  note      = {arXiv:2409.00750}
+}
+
+@article{du2025cosyvoice3,
+  title   = {CosyVoice 3: Towards In-the-wild Speech Generation via Scaling-up and Post-training},
+  author  = {Du, Zhihao and Gao, Changfeng and Wang, Yuxuan and others},
+  year    = {2025},
+  journal = {arXiv preprint arXiv:2505.17589}
+}
+
+@inproceedings{ye2023comospeech,
+  title     = {CoMoSpeech: One-Step Speech and Singing Voice Synthesis via Consistency Model},
+  author    = {Ye, Zhen and Xue, Wei and Tan, Xu and others},
+  booktitle = {ACM International Conference on Multimedia (ACM MM)},
+  year      = {2023},
+  doi       = {10.1145/3581783.3612061}
+}
+
+@misc{vibevoice2025,
+  title        = {VibeVoice: Next-Token Diffusion for Long-Form Multi-Speaker Speech},
+  author       = {{Microsoft}},
+  year         = {2025},
+  howpublished = {Model cards and code repository; community fine-tuning forks},
+  note         = {MIT license; official TTS code withdrawn 2025-09-05}
+}
+
+% ---- Fine-tuning / alignment / data scaling ----
+@inproceedings{huang2024lisa,
+  title     = {Lisa: Lazy Safety Alignment for Large Language Models against Harmful Fine-tuning Attack},
+  author    = {Huang, Tiansheng and Hu, Sihao and Ilhan, Fatih and others},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2024}
+}
+
+@article{tts2026finetunefails,
+  title   = {When Fine-Tuning Fails and When it Generalises: Role of Data Diversity and Mixed Training in LLM-based TTS},
+  year    = {2026},
+  journal = {arXiv preprint arXiv:2603.10904}
+}
+
+@article{rlheals2025,
+  title   = {RL Fine-Tuning Heals OOD Forgetting in SFT},
+  year    = {2025},
+  journal = {arXiv preprint arXiv:2509.12235}
+}
+
+@article{tts2021transfer,
+  title   = {Adapting TTS Models for New Speakers using Transfer Learning},
+  year    = {2021},
+  journal = {arXiv preprint arXiv:2110.05798}
+}
+
+@article{lorptts2025,
+  title   = {LoRP-TTS: Low-Rank Personalized Text-to-Speech},
+  year    = {2025},
+  journal = {arXiv preprint arXiv:2502.07562}
+}
+
+@misc{styletts2disc81,
+  title        = {StyleTTS2 single-speaker fine-tuning: community results (discussion 81)},
+  author       = {{StyleTTS2 community}},
+  year         = {2024},
+  howpublished = {Project discussion thread}
+}
+
+@misc{styletts2disc128,
+  title        = {StyleTTS2 fine-tuning: data, time and GPU reports (discussion 128)},
+  author       = {{StyleTTS2 community}},
+  year         = {2024},
+  howpublished = {Project discussion thread}
+}
+
+% ---- Speech foundation report ----
+@article{fish2026s2,
+  title   = {Fish-Speech S2 Technical Report},
+  author  = {{Fish Audio}},
+  year    = {2026},
+  journal = {arXiv preprint arXiv:2603.08823}
+}
+
+@misc{higgs2025v2,
+  title        = {Higgs Audio v2: Generation Model Card},
+  author       = {{Boson AI}},
+  year         = {2025},
+  howpublished = {Model card},
+  note         = {License field: "other"}
+}
+
+% ---- Hardware ----
+@misc{nvidia2025spark,
+  title        = {NVIDIA DGX Spark (GB10 Grace Blackwell) Product Specifications},
+  author       = {{NVIDIA}},
+  year         = {2025},
+  howpublished = {Product page}
+}
+
+@misc{intuitionlabs2026spark,
+  title        = {NVIDIA DGX Spark Review: Measured Inference, Pricing History, Comparisons},
+  author       = {{IntuitionLabs}},
+  year         = {2026},
+  howpublished = {Technical review}
+}
+
+@misc{kaitchup2026spark,
+  title        = {DGX Spark: Use It for Fine-Tuning},
+  author       = {{The Kaitchup}},
+  year         = {2026},
+  howpublished = {Technical note}
+}
+
+@misc{sparkbench2026,
+  title        = {Spark-DGX-Benchmark: Community GEMM, Bandwidth and Inference Suite},
+  year         = {2026},
+  howpublished = {Open-source benchmark repository}
+}
