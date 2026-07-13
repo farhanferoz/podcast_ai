@@ -1,0 +1,106 @@
+# StyleTTS2 finetune config — adapted from Configs/config_ft.yml for Carlin corpus.
+# Defaults assume 1 hr of data over 50 epochs. We have 73 hrs → fewer epochs needed.
+# Stage schedule (epochs): 0=acoustic only, 1+=acoustic+diffusion, 3+=joint with SLM disc.
+# epochs=4 is enough for adaptation given the data scale.
+
+log_dir: "/vol/output/phase4b_carlin/run2"
+save_freq: 1                 # checkpoint every epoch
+log_interval: 50
+device: "cuda"
+epochs: 2                    # CUT FROM 4 → 2 to control cost. With 73 hrs of data
+                             # this is still equivalent to ~100 epochs of 1-hr LibriTTS.
+batch_size: 4                # batch=8 OOMs on 40 GB; batch=4 fits 21 GB.
+max_len: 400
+pretrained_model: "/vol/output/phase4b_carlin/pretrained/epochs_2nd_00020.pth"
+second_stage_load_pretrained: true
+load_only_params: true       # don't load optimizer/epoch state from pretrained
+
+F0_path: "Utils/JDC/bst.t7"
+ASR_config: "Utils/ASR/config.yml"
+ASR_path: "Utils/ASR/epoch_00080.pth"
+PLBERT_dir: "Utils/PLBERT/"
+
+data_params:
+  train_data: "/vol/output/phase4b_carlin/data/train_list.txt"
+  val_data: "/vol/output/phase4b_carlin/data/val_list.txt"
+  root_path: "/vol/output/phase4b_carlin/data/chunks"
+  OOD_data: "Data/OOD_texts.txt"        # bundled in repo, fine to reuse
+  min_length: 50
+
+preprocess_params:
+  sr: 24000
+  spect_params:
+    n_fft: 2048
+    win_length: 1200
+    hop_length: 300
+
+model_params:
+  multispeaker: true       # keep true — diffusion conditioning needs the speaker embedding path
+  dim_in: 64
+  hidden_dim: 512
+  max_conv_dim: 512
+  n_layer: 3
+  n_mels: 80
+  n_token: 178             # phoneme vocab size, must match pretrained
+  max_dur: 50
+  style_dim: 128
+  dropout: 0.2
+
+  decoder:
+    type: 'hifigan'
+    resblock_kernel_sizes: [3,7,11]
+    upsample_rates: [10,5,3,2]
+    upsample_initial_channel: 512
+    resblock_dilation_sizes: [[1,3,5], [1,3,5], [1,3,5]]
+    upsample_kernel_sizes: [20,10,6,4]
+
+  slm:
+    model: 'microsoft/wavlm-base-plus'
+    sr: 16000
+    hidden: 768
+    nlayers: 13
+    initial_channel: 64
+
+  diffusion:
+    embedding_mask_proba: 0.1
+    transformer:
+      num_layers: 3
+      num_heads: 8
+      head_features: 64
+      multiplier: 2
+    dist:
+      sigma_data: 0.2
+      estimate_sigma_data: true
+      mean: -3.0
+      std: 1.0
+
+loss_params:
+    lambda_mel: 5.
+    lambda_gen: 1.
+    lambda_slm: 1.
+    lambda_mono: 1.
+    lambda_s2s: 1.
+    lambda_F0: 1.
+    lambda_norm: 1.
+    lambda_dur: 1.
+    lambda_ce: 20.
+    lambda_sty: 1.
+    lambda_diff: 1.
+
+    # Stage schedule — aggressive (only 2 epochs total)
+    diff_epoch: 0            # start diffusion training IMMEDIATELY (was 1)
+    joint_epoch: 99          # SKIP joint+SLM training entirely — too expensive
+
+optimizer_params:
+  lr: 0.0001
+  bert_lr: 0.00001
+  ft_lr: 0.0001
+
+slmadv_params:
+  min_len: 400
+  max_len: 500
+  batch_percentage: 0.5
+  iter: 10
+  thresh: 5
+  scale: 0.01
+  sig: 1.5

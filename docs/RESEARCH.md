@@ -50,19 +50,22 @@ Training with (preceding_chunk_audio + text → target_audio) — the VALL-E par
 
 ## Style Variation (UNSOLVED — all voice-level approaches failed)
 
-Dan Carlin varies dramatically within episodes (calm → building → explosive → reflective). Tested 5 approaches, all rejected:
+Dan Carlin varies dramatically within episodes (calm → building → explosive → reflective). Tested 6 approaches, all rejected:
 
 1. **v5: Long chunks (30-60s)** — Model learned excessive slowness (20 wpm vs 150 wpm target). 547 chunks, 259 min. Don't use.
 2. **v6: Text-prefix style tags** — `[CALM]`, `[DRAMATIC]` etc. prepended to text. Tags from GMM clustering on 12 audio features. Model speaks tags aloud. ICL dominates any tag effect. Rejected.
 3. **Multi-ref switching** — Different ref clip per section style (5 styles: calm/building/dramatic/intense/reflective). Creates abrupt, jarring transitions. First section often monotone.
 4. **Sampling param variation** — Varying temperature/rep_penalty per style. Less variation than baseline. Not effective.
 5. **Combined (multi-ref + sampling)** — Same transition problem as multi-ref alone.
+6. **CosyVoice2 LoRA SFT on unlabeled Carlin speech (2026-04-09)** — LoRA rank 32 on Qwen2-0.5B LM backbone, trained on 16K chunks (73 hrs), 3000 steps. Voice quality preserved (sim 0.91) but style completely flat — p01 (analytical), p02 (dramatic), p03 (reflective) sound identical in delivery. Root cause: no contrastive style signal in training data. The model learned Carlin's average voice distribution, not when to be emphatic vs calm.
 
 **Key finding**: Metrics and human perception diverge. Higher F0 spread does NOT equal better. Humans hear abrupt ref-clip switches as broken transitions, not natural style shifts.
 
-**Conclusion**: Style lives in the SCRIPT, not the voice model. Dan Carlin's dramatic delivery comes from HOW he writes — rhetorical questions, bridge sentences, short punchy sentences for intensity, long flowing sentences for calm exposition. The TTS model follows the text naturally. Script generation is the style controller.
+**Conclusion (2026-04-12, REVISED 2026-04-13)**: Style variation failed on all SFT/LoRA-trained models across CosyVoice2 and StyleTTS2. Root cause: SFT/LoRA collapse to the mean of single-speaker data. Script-layer style is confirmed as the fallback.
 
-**Production approach**: Single ref clip + ICL produces natural micro-variation. Not as dramatic as real Carlin, but consistent and natural-sounding.
+**However:** Experiment #2 (text-prefix tags) was conducted on our SFT'd Fish S2, which likely destroyed the base model's GRPO alignment. The base S2-Pro (4.4B, GRPO-aligned) has built-in instruction tag support with 88-93% adherence — this was never tested for Carlin style variation. See "Gemini Report Analysis" section below.
+
+**Production approach (current)**: CosyVoice2 LoRA for voice quality + script-layer style. Pending: Phase 4.5 probe of base S2-Pro GRPO tags.
 
 ## Chained Audio Generation
 
@@ -71,7 +74,7 @@ Production pipeline for long-form output:
 - Auto-conditioning chain: each chunk uses previous chunk's output as ICL context.
 - 200ms crossfade between chunks.
 - Tested: 73s, 11 chunks, 5 tonal styles. Best audio produced so far (user confirmed).
-- Script: `scripts/generate_chained_audio.py`
+- Script: `scripts/legacy/qwen3/generate_chained_audio.py`
 
 ### Transition quality
 MCD ratio 1.72 (slightly above 1.5 jarring threshold). Worst at style boundaries (calm→building, 33dB energy jump at ~19.3s). Potential improvements: breath insertion (100-300ms), longer crossfade (500ms), volume normalization, background music at transitions.
@@ -94,6 +97,153 @@ MCD ratio 1.72 (slightly above 1.5 jarring threshold). Worst at style boundaries
 - **ICL data**: Same 1944 chunks with predecessor pairing. 24 first-in-episode use ref clip, 1920 paired with preceding chunk.
 - **Failed data**: 547 long chunks (30-60s) — v5 trained excessive slowness. Style-tagged data — v6 tags spoken aloud.
 - **Ref audio**: `data/dan_carlin_ref/clip_56_200s_15s.wav` (15s, verified Dan Carlin narration from 3:20 into episode 56)
+
+## CosyVoice2 LoRA Fine-Tuning (2026-04-09)
+
+### Architecture
+CosyVoice2 model structure for LoRA:
+- `cosyvoice.model.llm` → CosyVoiceLLM (nn.Module)
+- `cosyvoice.model.llm.llm` → Qwen2Encoder (nn.Module, NOT PreTrainedModel)
+- `cosyvoice.model.llm.llm.model` → Qwen2ForCausalLM
+- `cosyvoice.model.llm.llm.model.model` → Qwen2Model ← **LoRA wraps here**
+
+Must wrap Qwen2Model (not Qwen2Encoder) because CosyVoiceLLM.forward hardcodes `self.llm.model.model.embed_tokens`. Wrapping at any other level breaks this path.
+
+PEFT `get_peft_model()` fails because Qwen2Encoder is not PreTrainedModel. Use `peft.tuners.LoraModel` directly with `task_type=None`.
+
+### Speech tokenization
+- Text: `cosyvoice.frontend.tokenizer.encode(text, add_special_tokens=False)`
+- Speech: `cosyvoice.frontend.speech_tokenizer_session.run(None, {"feats": mel_np, "feats_length": len_np})` — ONNX, CPU only, returns single output `indices`
+- Mel features: `whisper.log_mel_spectrogram(audio_16k, n_mels=128)` → shape `[128, T]`, unsqueeze → `[1, 128, T]`
+
+### Training v1 results
+- LR=2e-6, rank 32, alpha 64, 3000 steps, batch 4 × grad_accum 8
+- 16,070 train / 292 val chunks (73 hrs total)
+- val_loss: 3.94 (step 500) → 3.85 (step 1500, best) → 3.86 plateau
+- voice_sim: 0.897/0.919/0.927 (p01/p02/p03), mean 0.91
+- Style: flat — no audible differentiation between passages
+- VRAM: 10.4 GB / 23.7 GB (44%) on A10G
+- Step time: ~6s/step
+
+### Training v2 results (LR=2e-5, 2026-04-10)
+- LR=2e-5 (10x v1), rank 32, alpha 64, 3000 steps, batch 4 × grad_accum 8
+- val_loss: 3.74 → 3.68 (step 1500, best) → 3.69 (mild overfit)
+- train_loss: 3.82 → 3.42 (much faster descent than v1)
+- voice_sim: 0.886/0.919/0.914 (p01/p02/p03), mean 0.906
+- **Voice quality PASS** — noticeably better than zero-shot baseline
+- **Style: still flat** — confirmed with A/B against real Carlin analytical/dramatic/reflective clips
+- Higher LR would overfit faster, not improve style (val already rising at step 2000)
+
+### Inference experiments (2026-04-10)
+Two free inference-time tests, no retraining:
+
+**Instruct mode** (`inference_instruct2` with style instructions + LoRA):
+- Analytical/dramatic/reflective instructions on same text
+- Result: formulaic, generic prosody. Not Carlin-specific style variation.
+- CosyVoice2's instruction mechanism works but produces generic TTS style, not speaker-specific style.
+
+**CFG beta sweep** (flow matching guidance 0.3/0.7/1.0/1.5):
+- `cosyvoice.model.flow.decoder.inference_cfg_rate` is the attribute
+- No meaningful style variation across beta values
+- CFG primarily affects speaker similarity, not prosodic style
+
+### Key lessons
+- **LR 2e-6 is too low for 0.5B**: Was validated for Fish Speech 1.7B. 2e-5 converges well.
+- **Pre-tokenise corpus offline**: ONNX speech tokenizer takes ~1.3s/chunk on CPU. 16K chunks = 5.8 hrs single-threaded. ThreadPoolExecutor with 16 workers → 29 min. Save to JSONL on volume, load at training time.
+- **Style needs contrastive signal**: Unlabeled SFT teaches the model's average voice, not style differentiation. 8 approaches failed (see ARCHIVE.md).
+- **LoRA rank 32 is sufficient**: Research (LoRP-TTS, TTS-Hub) shows diminishing returns above r=16. Not the bottleneck.
+- **Instruct mode is generic**: CosyVoice2's instruction conditioning produces generic TTS style, not speaker-learned style variations.
+- **Relevant paper**: "When Fine-Tuning Fails" (arXiv:2603.10904, Mar 2026) — acoustically homogeneous single-speaker data causes LoRA to overfit narrow manifolds. Energy std > 13 dB needed for style.
+
+### Script
+`scripts/modal/phase3_cosyvoice2_lora.py`
+- `--preprocess` — pre-tokenise corpus (run once, ~29 min)
+- `--smoke-test-flag` — 10 steps on 32 chunks
+- `--train` — full training
+- `--evaluate` — generate p01-p03 baseline + LoRA, compute voice_sim
+- `--experiment` — instruct mode + CFG beta sweep inference tests
+
+## emotion2vec Clustering Analysis (2026-04-10/11)
+
+### Setup
+- 1,944 Carlin chunks (Phase 2 training data, locally available — Modal credits exhausted)
+- emotion2vec_base (FunASR, 768-dim utterance embeddings)
+- 32 min CPU extraction, zero failures
+- PCA → 32 dims (57.9% variance)
+- GMM K=2..10 BIC sweep + HDBSCAN validation
+
+### Results
+- **GMM BIC**: Best K=2 (silhouette 0.17 — marginal). All higher K worse.
+- **HDBSCAN**: **0 clusters at all settings** (min_cluster_size 50/100/200) — 100% noise
+- **UMAP 2D**: One continuous blob, no density gaps
+- The K=2 GMM split is just slicing a gradient (62/38 split, same word counts)
+
+### Implications
+**Carlin's speech style is a continuous manifold, not discrete categories.** This conclusively rules out discrete style labeling approaches:
+- Forcing K=5 clusters would create arbitrary boundaries through dense regions
+- Training on noisy labels = no contrastive signal = same flat output as unlabeled
+- emotion2vec is the strongest available speech-style representation; if it can't find structure, hand-crafted features won't either
+
+This is the third independent line of evidence (after 8 failed voice-level training experiments and inference-time experiments) that Carlin's style cannot be captured via discrete categories within CosyVoice2's framework.
+
+### Energy std check (companion analysis)
+- Frame-level energy std: **19.0 dB PASS** (threshold 13 dB from arXiv:2603.10904)
+- Cross-chunk energy std: 3.4 dB FAIL
+- **Interpretation:** Style variation IS in the raw data, but it's continuous and within-chunk, not between-chunk. Our chunk-level training averages it out.
+
+### Files
+- `scripts/local/emotion2vec.py` — extraction
+- `output/style_embeddings/emotion2vec_embeddings.npy` — 1944 × 768
+- `output/style_embeddings/umap_clusters.png` — visualization showing one continuous blob
+- `output/style_embeddings/metadata.json` — chunk_id + text for each row
+
+## StyleTTS2 Research (2026-04-11)
+
+### Architectural rationale
+After 8 failed voice-level approaches with CosyVoice2 + LoRA and the emotion2vec result above, pivoting from CosyVoice2 (LM-based, implicit prosody) to StyleTTS2 (diffusion-based, explicit prosody controls).
+
+**Why CosyVoice2 fails:** Prosody is implicit in an autoregressive LM. Training on single-speaker data collapses to the mean. No way to inject style at inference (instruct mode generic; CFG doesn't affect style).
+
+**Why StyleTTS2 should work:** Has explicit, named, continuous style controls:
+- `embedding_scale` — classifier-free guidance on text→style. Higher = more emotional. **A literal CFG knob.**
+- `beta` — mix of sampled prosody vs reference prosody (0=copy reference, 1=fully resample)
+- `alpha` — timbre blend (low=lock voice)
+- Stochastic diffusion sampling — `torch.randn(1,1,256)` per call → varied output by construction
+- `LFinference()` for long-form: convex-combines previous sentence's style: `s = t*s_prev + (1-t)*s_pred`
+
+**Mode collapse to flat prosody is NOT a commonly reported issue with StyleTTS2 finetunes** — the opposite (over-emoting) is more common. Strongest positive signal vs CosyVoice2.
+
+### Known failure modes for StyleTTS2 (early warning)
+1. **Catastrophic forgetting** (Discussion #81) — aggressive finetuning wipes the expressive prior. Mitigation: conservative LR (1e-5), fewer epochs, keep SLM discriminator engaged.
+2. **Output identical regardless of `embedding_scale`** → SLM not engaging or LR too high
+3. **Voice drifts off speaker at high beta** → expected, cap beta
+4. **Punctuation pause issues** → espeak phonemization, fix transcripts
+5. **DDP broken** in repo — single-GPU only
+6. **`max_len` pitfall** — needs >=400 (5s segments) or distortion at boundaries
+
+### Training cost on 73h Carlin
+- Init from LibriTTS pretrained checkpoint (preserves expressive prior)
+- ~10-15 hours on Modal A10G with SLM discriminator on
+- T4 marginal — need A10G for memory
+- Phase 4 plan: $5-10 budget on Modal
+
+### StyleTTS-ZS rejected
+NAACL 2025 follow-up. Time-varying style codes, 10-20× faster inference. **But explicitly underperforms original on similarity/naturalness for seen-speaker finetunes.** Optimizes speed, not quality. We want quality. Use original StyleTTS2.
+
+### Why FastSpeech2 was rejected
+- Voice quality MOS 3.8-4.0 vs StyleTTS2/CosyVoice2 ~4.3-4.5. Audible regression.
+- Style control only via manual contour override (we'd build it, no native CFG knob)
+- Deterministic by default — no built-in style sampling
+- Community has largely moved on; ming024 repo stale since 2022
+
+### Plan C: F5-TTS
+If StyleTTS2 also fails. MIT license, flow-matching, more expressive prior than CosyVoice2. NOT FastSpeech2.
+
+### Reference reading
+- StyleTTS2 paper: arXiv:2306.07691
+- StyleTTS2 GitHub: yl4579/StyleTTS2
+- Finetuning Discussion #81: catastrophic forgetting risks
+- StyleTTS-ZS NAACL 2025: time-varying codes (rejected)
 
 ## Evaluation Pipeline
 
@@ -139,7 +289,7 @@ The v3 model (trained on mismatched data) produced Dan Carlin voice that went mo
 2. Rebuilt entire pipeline: extract → transcribe → chunk → encode → ICL pair
 3. Audio code extraction with batch_size=1 (not 32 — 32 caused OOM crashes, system killed)
 4. Verified integrity: decode audio_codes → Whisper transcribe → compare to JSONL text field
-5. Key script: `scripts/extract_audio_codes.py` (safe, checkpointed, batch_size=1)
+5. Key script: `scripts/legacy/qwen3/extract_audio_codes.py` (safe, checkpointed, batch_size=1)
 
 ### Training results (v4 data)
 | Epoch | Composite | WavLM | MOS | WER | Loss |
@@ -735,3 +885,99 @@ Direct evidence:
 - MiniMax-Speech as a benchmark target (free-models-only)
 - F5-TTS as a production candidate (CC-BY-NC, 15s ceiling)
 - Tortoise, Kokoro, OpenVoice, Seed-TTS, VEVO, MARS5 as primary candidates
+
+---
+
+## Kaggle Operational Notes
+
+### P100 vs T4 allocation
+
+Kaggle GPU notebooks sometimes get a Tesla P100 (sm_60, Pascal) instead of a T4 (sm_75, Turing). PyTorch cu121/cu128 **does not support sm_60** — CUDA ops will fail silently or raise errors.
+
+**Fix (two-part):**
+
+1. **CLI flag on push** — pass `--accelerator NvidiaTeslaT4` to `kaggle kernels push`. The metadata `"accelerator"` field is **ignored** by Kaggle:
+   ```bash
+   kaggle kernels push --accelerator NvidiaTeslaT4
+   ```
+
+2. **Script preflight** — fail fast if wrong GPU assigned (Kaggle doesn't always honour the accelerator request):
+   ```python
+   _cc = torch.cuda.get_device_capability(0)
+   assert _cc[0] >= 7, f"GPU sm_{_cc[0]}{_cc[1]} too old — need sm_70+. Re-run kernel."
+   ```
+
+3. **Retry script** (`scripts/kaggle/cosyvoice3_retry.sh`) — loops up to 10 times, detects P100 abort from log, re-pushes automatically.
+
+**Dataset mount path:** Kaggle mounts datasets at `/kaggle/input/datasets/<owner>/<dataset-slug>/` (not the shorthand `/kaggle/input/<slug>/`). Confirmed on 2026-04-07. Always use the full path.
+
+## Gemini Report Analysis (2026-04-13)
+
+External research report from Gemini: `/home/ff235/Downloads/Dan Carlin Style TTS Project.pdf`
+
+### What it validates
+- Static speaker embeddings average out Carlin's style variance — matches our emotion2vec finding (0 clusters)
+- MSE/cross-entropy loss penalizes the dramatic outliers that ARE Carlin's signature — explains our "loss improves but quality degrades" observation
+- Mode collapse on single-speaker data is expected with SFT — confirms our 16-experiment conclusion
+
+### What it gets wrong about us
+1. Recommends discrete style clustering for conditioning tokens — we proved 0 clusters exist (HDBSCAN, emotion2vec)
+2. Recommends ElevenLabs PVC — ruled out by free-models-only constraint
+3. Recommends CSP-FT (layer-selective fine-tuning, arXiv:2501.14273) — assumes discrete emotion categories in training data, which Carlin doesn't have
+
+### Key new insight: SFT vs GRPO is the critical distinction
+Gemini's central argument: **SFT only teaches imitation of the training data mean. GRPO (reinforcement learning) teaches the model to prefer expressiveness, pushing toward the dramatic tails of the distribution.** This directly addresses our root cause — all 16 experiments used SFT/LoRA objectives, which minimize reconstruction loss and collapse to the mean.
+
+Fish Audio S2-Pro (4.4B) is GRPO-aligned during pretraining. Its instruction tags (`[dramatic]`, `[gravelly]`, `[intense]`, etc.) are trained with a reward model scoring semantic accuracy + timbre similarity + "acoustic preference." This is fundamentally different from our experiment #2 (text-prefix tags on SFT'd model), which failed because SFT overwrote the GRPO alignment.
+
+### Critical gap: we never tested base S2-Pro tags for style variation
+Our Fish S2 experiments (#1-9) all used models we SFT'd on Carlin data. Experiment #2 specifically tested style tags but on the SFT'd model — which likely destroyed GRPO alignment. The base S2-Pro model's built-in tag response (English TAR 88-93%) was never evaluated against our Bronze Age passages.
+
+**Hypothesis:** Base S2-Pro with GRPO tags + Carlin reference clip (zero-shot) may produce style variation that our 16 SFT/LoRA experiments couldn't achieve. The tags tap into the model's RL-aligned expressiveness, not the collapsed SFT mean.
+
+### S2S voice conversion (previously investigated)
+Gemini recommends Speech-to-Speech (pilot narration → voice conversion to Carlin timbre). We investigated this earlier (2026-04-07):
+- **OpenVoice V2** (MIT): Strips emotion/accents by design — disqualified
+- **Seed-VC, kNN-VC**: Not evaluated — older methods, no evidence of prosody preservation
+- **Conclusion at the time:** Voice conversion separates prosody from timbre; Carlin needs both together
+
+The S2S concept is valid if a model can preserve pilot prosody while converting timbre. Newer models (Seed-VC, RVC) may warrant a second look, but lower priority than the S2-Pro GRPO tag test.
+
+### Sesame CSM-1B
+- Apache 2.0, 1.1B, 12GB VRAM, Llama backbone + Mimi tokenizer
+- "Voice presence" = long-range consistency via narrative history
+- Optimizes for **consistency** (same style throughout), not **variation** (style shifts)
+- Wrong problem for us — we want dynamic range, not stability
+- **Verdict: skip**
+
+### Models mentioned but not actionable
+- **GPT-SoVITS V3** (350M, 8GB VRAM): CSP-FT approach, but requires discrete emotion labels we can't produce
+- **F5-TTS** (200M, 2-12GB VRAM): Already in our Plan C. Non-AR flow matching, ConvNeXt style conditioning. Worth probing if S2-Pro tags fail.
+
+## Compute Options (2026-04-13, expanded)
+
+| Resource | VRAM / Memory | Cost | Best for |
+|---|---|---|---|
+| Intel Arc XPU (local) | 28.5 GB shared | Free | S2-Pro int8 inference (10 GB, tested), data prep, eval, small models |
+| Kaggle T4 x2 | 16 GB per card | Free (15 hrs/wk) | Zero-shot probes, small model inference |
+| Kaggle TPU v3-8 | 128 GB HBM | Free (30 hrs/wk) | **Still no JAX TTS models — not useful** |
+| Modal (intellicommtech) | A10G 24GB / A100-80GB | ~$13.68 remaining free | CosyVoice2 LoRA inference, known pipelines |
+| **GCP $300 free credits (NEW)** | A100-40GB spot (~$1.20/hr), L4 spot (~$0.24/hr), T4 spot (~$0.11/hr) | $300 budget | **S2-Pro fine-tuning if needed, large-scale eval, production runs** |
+
+**GCP changes the calculus:** A100-40GB spot at $1.20/hr means 250 hours of A100 time within the $300 budget. Even full SFT of S2-Pro (4.4B) becomes feasible: ~8 hrs training = ~$10.
+
+**Note on S2-Pro fine-tuning risk:** GRPO alignment may be destroyed by SFT (same as what happened with our earlier experiments). If tags work on base model, prefer NOT to fine-tune — use zero-shot voice cloning instead. Only fine-tune if voice quality insufficient.
+
+## Custom Per-Speaker Chunk-Conditioned TTS — Research Report (2026-06-06)
+
+Full report (deep-research run, 30 claims adversarially verified, all titles fetched):
+`/home/ff235/dev/podcast_ai/notes/research/per_speaker_chunk_conditioned_tts_2026-06-06.md` (+ `.pdf`, 17 pp).
+
+One-paragraph digest — details, math, and citations live in the report:
+
+- **Chunk-conditioning (prev-audio → next chunk) is sound, published prior art** (ICASSP 2023 audiobook context conditioning; VALL-E continuation; infilling objectives in Voicebox/E2/F5), but the naive version re-creates our chained-ICL drift: train/inference context mismatch (exposure bias) is the confirmed mechanism. Fix = hybrid teacher-forced/free-running training (L_total = L_TF + Σ w_n·L_FR), transplanted to chunk granularity (report §6, Algorithm A).
+- **Style collapse is the objective, not the data**: GRPO-on-CER gives best intelligibility, worst human preference, measurably reduced F0 variance (ICASSP 2026); iterative DPO with ~200 preference pairs/round restored it. Never SFT an RL-aligned base and expect tags to survive (report §7).
+- **VibeVoice-1.5B/7B** (MIT, 7.5 Hz continuous tokens, 90-min single pass, community LoRA at 16/48 GB) = new top base candidate — abolishes chunking instead of managing it. CosyVoice2 chunk-conditioned + hybrid-FR + DPO = the custom-training path on proven infra (report §11 Paths A/B).
+- **Drifting**: zero TTS applications exist; DriftSE (speech enhancement, Interspeech 2026 sub) resolves the n+=1 degeneracy via frame-population positives in frozen WavLM space — transplantable; Path D research track.
+- **From scratch at 73 h: no** (OZSpeech's own F5 500-h retrain collapsed, WER>0.95). Fine-tune.
+- **DGX Spark**: sufficient for every path (128 GB unified its real niche), never necessary — whole program ≈ <\$200 of the \$300 GCP A100 credits; Spark ≈ 5-8× slower than one A100 for training (derived, no public training benchmarks exist).

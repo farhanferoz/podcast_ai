@@ -16,6 +16,9 @@ dependencies = [
     "audio-commons[gpu,voice]",
     "mutagen>=1.47",
     "soundfile>=0.12",
+    "transformers>=4.40,<5.0",
+    "openai-whisper>=20240930",
+    "faster-whisper>=1.2.1",
 ]
 
 # audio-commons source now defined in workspace root (/home/ff235/dev/pyproject.toml)
@@ -45,3 +48,12 @@ asyncio_mode = "auto"
 [build-system]
 requires = ["uv_build>=0.10.12,<0.11.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "einops>=0.8.2",
+    "einops-exts>=0.0.4",
+    "munch>=4.0.0",
+    "nltk>=3.9.4",
+    "phonemizer>=3.3.0",
+]

@@ -38,7 +38,7 @@ REF_TRANSCRIPTION = (
     "to get this sort of..."
 )
 
-REF_AUDIO_PATH = "/kaggle/input/dan-carlin-ref/clip_56_200s_15s.wav"
+REF_AUDIO_PATH = "/kaggle/input/datasets/deepskypartners/dan-carlin-ref/clip_56_200s_15s.wav"
 
 OUTPUT_DIR = "/kaggle/working/phase1_cosyvoice3"
 
@@ -102,43 +102,64 @@ PASSAGES = {
 # ---------------------------------------------------------------------------
 # Install dependencies
 # ---------------------------------------------------------------------------
+import os
 import subprocess
 import sys
 
 def pip_install(*pkgs):
-    subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", *pkgs])
+    subprocess.check_call([sys.executable, "-m", "pip", "install", *pkgs])
 
 print("Installing CosyVoice 3 dependencies...")
 
-# Kaggle already has torch/torchaudio — don't reinstall (avoids torchvision conflict).
-# CosyVoice's requirements.txt includes tensorrt/deepspeed which fail on Kaggle.
-# Install only the packages actually needed for zero-shot inference.
+# Derived from CosyVoice requirements.txt — excludes:
+#   torch/torchaudio  (already on Kaggle; reinstalling causes torchvision conflict)
+#   deepspeed         (fails on Kaggle)
+#   tensorrt-cu12-*   (not available on Kaggle)
+#   fastapi/gradio/grpcio/uvicorn  (server deps, not needed for inference)
+#   gdown/wget/matplotlib/tensorboard/rich/pyarrow  (not needed for inference)
+# onnxruntime: force-reinstall >=1.19.0 — 1.18.0 was compiled for NumPy 1.x and
+#   crashes on Kaggle's NumPy 2.0.2. CosyVoice uses it unconditionally for speaker
+#   embeddings (campplus.onnx) so a stub won't work.
+pip_install("--force-reinstall", "onnxruntime>=1.19.0")
 pip_install(
     "conformer==0.3.2",
-    "HyperPyYAML",
-    "omegaconf",
-    "x-transformers>=2.0.0",
-    "wetext",           # WeTextProcessing
+    "diffusers==0.29.0",
+    "hydra-core==1.3.2",
+    "HyperPyYAML==1.2.3",
+    "inflect==7.3.1",
+    "librosa==0.10.2",
+    "lightning==2.2.4",
+    "modelscope==1.20.0",
+    "networkx==3.1",
+    # numpy: Kaggle has 2.x; don't pin to 1.26 or it breaks existing packages
+    "omegaconf==2.3.0",
+    "onnx==1.16.0",
+    # openai-whisper: already on Kaggle; 20231117 tarball fails to build on Python 3.12
     "openai-whisper",
-    "lightning",
+    "protobuf==4.25",
+    "pydantic==2.7.0",
+    "pyworld==0.3.4",
+    "soundfile==0.12.1",
+    "transformers==4.51.3",
+    "x-transformers==2.11.24",
+    "wetext==0.0.4",
+    "wget==3.2",            # required by third_party/Matcha-TTS/matcha/utils/utils.py
 )
-# Upgrade transformers to version CosyVoice3 requires
-pip_install("transformers>=4.51.3")
 
 # CosyVoice has no setup.py/pyproject.toml — clone and add to sys.path
 print("Cloning CosyVoice...")
 subprocess.check_call([
-    "git", "clone", "--depth=1",
+    "git", "clone", "--depth=1", "--recurse-submodules", "--shallow-submodules",
     "https://github.com/FunAudioLLM/CosyVoice.git",
     "/tmp/CosyVoice",
 ])
+
 sys.path.insert(0, "/tmp/CosyVoice")
 sys.path.insert(0, "/tmp/CosyVoice/third_party/Matcha-TTS")
 
 # ---------------------------------------------------------------------------
 # Imports (after install)
 # ---------------------------------------------------------------------------
-import os
 import json
 import time
 import re
@@ -159,6 +180,15 @@ if torch.cuda.is_available():
 # Pre-flight checks
 # ---------------------------------------------------------------------------
 print("\n=== PRE-FLIGHT ===")
+# GPU capability check — CosyVoice 3 needs sm_70+ (Volta+); P100 is sm_60 and won't work
+# with PyTorch cu121/cu128. Fail fast so Kaggle re-allocates a different GPU on retry.
+assert torch.cuda.is_available(), "No CUDA GPU detected — attach a T4/P100/A100 accelerator"
+_cc = torch.cuda.get_device_capability(0)
+assert _cc[0] >= 7, (
+    f"GPU sm_{_cc[0]}{_cc[1]} ({torch.cuda.get_device_name(0)}) is too old — "
+    f"need sm_70+ (Volta/Turing/Ampere). Re-run the kernel; Kaggle will allocate a different GPU."
+)
+print(f"  GPU: {torch.cuda.get_device_name(0)} (sm_{_cc[0]}{_cc[1]}) — OK")
 assert os.path.exists(REF_AUDIO_PATH), (
     f"Reference audio not found: {REF_AUDIO_PATH}\n"
     "Upload clip_56_200s_15s.wav as a private Kaggle dataset named 'dan-carlin-ref'"
@@ -177,9 +207,18 @@ print("Loading CosyVoice 3 model (this downloads ~2-3 GB on first run)...")
 t0 = time.time()
 
 from cosyvoice.cli.cosyvoice import CosyVoice2
+from huggingface_hub import snapshot_download as hf_snapshot_download
 
-# 0.5B model: ~2-3 GB VRAM, fits T4 comfortably
-cosyvoice = CosyVoice2("FunAudioLLM/CosyVoice2-0.5B", load_jit=True, load_onnx=False)
+# CosyVoice2.__init__ calls modelscope.snapshot_download by default, which can't find
+# HuggingFace models. Pre-download via huggingface_hub and pass the local path.
+print("  Downloading model from HuggingFace...")
+MODEL_LOCAL_DIR = hf_snapshot_download(
+    "FunAudioLLM/CosyVoice2-0.5B",
+    cache_dir="/tmp/cosyvoice_models",
+)
+print(f"  Model cached at: {MODEL_LOCAL_DIR}")
+
+cosyvoice = CosyVoice2(MODEL_LOCAL_DIR, load_jit=False)
 print(f"Model loaded in {time.time() - t0:.0f}s")
 
 # ---------------------------------------------------------------------------
@@ -200,7 +239,7 @@ print(f"  Reference: {ref_wav.shape[1] / ref_sr:.1f}s @ 16kHz")
 # CosyVoice 3 zero-shot: register speaker embedding for reuse
 # Format: "{instruction}<|endofprompt|>{ref_transcription}"
 prompt_text = f"{VOICE_INSTRUCTION}<|endofprompt|>{REF_TRANSCRIPTION}"
-cosyvoice.add_zero_shot_spk(prompt_text, ref_16k_path, spk_id="dan_carlin")
+cosyvoice.add_zero_shot_spk(prompt_text, ref_16k_path, "dan_carlin")
 print("  Speaker ID 'dan_carlin' registered")
 
 # ---------------------------------------------------------------------------
@@ -228,8 +267,8 @@ for passage_id, info in PASSAGES.items():
     for chunk in cosyvoice.inference_zero_shot(
         tts_text=text,
         prompt_text=REF_TRANSCRIPTION,
-        prompt_speech_16k=ref_wav,
-        spk_id="dan_carlin",
+        prompt_wav=ref_16k_path,
+        zero_shot_spk_id="dan_carlin",
         stream=False,
     ):
         audio_chunks.append(chunk["tts_speech"].squeeze().numpy())

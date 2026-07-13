@@ -35,7 +35,7 @@ Production inference: ICL mode (`x_vector_only_mode=False`)
 Discovered v3 training data had mismatched text-audio pairs (text from one extraction, audio_codes from another, wav files from a third). Rebuilt everything from scratch:
 1. Fresh chunk extraction from source episodes (1944 chunks)
 2. Fresh Whisper transcription
-3. Fresh audio code extraction (batch_size=1, checkpointed — `scripts/extract_audio_codes.py`)
+3. Fresh audio code extraction (batch_size=1, checkpointed — `scripts/legacy/qwen3/extract_audio_codes.py`)
 4. Fresh ICL pairing (`data/dan_carlin_training/train_icl.jsonl`)
 5. Verified integrity: decode-transcribe sample matches JSONL text
 
@@ -44,7 +44,7 @@ Old v3 data backed up to `data/dan_carlin_training/_backup_v3/` and `output/dan_
 ## A/B Comparison Results
 
 ### v5 model (unfrozen code_predictor, epoch 2)
-- Script: `scripts/generate_ab_comparison.py`
+- Script: `scripts/legacy/qwen3/generate_ab_comparison.py`
 - Original: `output/ab_comparison/original.wav` (186.2s from source episode)
 - Generated: `output/ab_comparison/generated.wav` (123.5s, 12.6 min gen time)
 - **Avg WavLM (gen vs original):** 0.846 across 21 chunks
@@ -94,17 +94,17 @@ Old v3 data backed up to `data/dan_carlin_training/_backup_v3/` and `output/dan_
 
 ```bash
 # Generate chained audio (uses best checkpoint)
-uv run python scripts/generate_chained_audio.py
+uv run python scripts/legacy/qwen3/generate_chained_audio.py
 
 # Train with ICL data (Full SFT)
-cd /home/ff235/dev && .venv/bin/python podcast_ai/scripts/finetune_icl.py \
+cd /home/ff235/dev && .venv/bin/python podcast_ai/scripts/legacy/qwen3/finetune_icl.py \
   --train_jsonl podcast_ai/data/dan_carlin_training/train_icl.jsonl \
   --output_model_path podcast_ai/output/dan_carlin_fullsft_icl \
   --num_epochs 10 --batch_size 1 --lr 2e-6 --grad_accum 16 \
   --no_freeze_code_predictor --sub_talker_weight 0.3
 
 # Autoresearch (train + eval loop)
-cd /home/ff235/dev && .venv/bin/python podcast_ai/scripts/autoresearch_train.py
+cd /home/ff235/dev && .venv/bin/python podcast_ai/scripts/legacy/qwen3/autoresearch_train.py
 
 # ICL inference
 model.generate_voice_clone(
@@ -126,10 +126,161 @@ model.generate_voice_clone(
 | `data/dan_carlin_ref/style_library.json` | 5 style ref clips (not used in production) |
 | `data/dan_carlin_training/train_icl.jsonl` | ICL training data (1944 samples) |
 | `data/dan_carlin_training/train_with_codes_v4.jsonl` | Audio codes (1944 samples, aligned) |
-| `scripts/generate_chained_audio.py` | Production chained generation |
-| `scripts/finetune_icl.py` | ICL fine-tuning script |
-| `scripts/autoresearch_train.py` | Train + eval orchestration |
+| `scripts/legacy/qwen3/generate_chained_audio.py` | Production chained generation |
+| `scripts/legacy/qwen3/finetune_icl.py` | ICL fine-tuning script |
+| `scripts/legacy/qwen3/autoresearch_train.py` | Train + eval orchestration |
 | `/mnt/z/media/Podcasts/Dan Carlin - Hardcore History OPUS/` | Source audio (65 episodes) |
+
+## Phase 3 — CosyVoice2 LoRA (2026-04-09)
+
+### Phase 3.1 — Corpus build
+- 62 episodes processed on Modal A10G, 73.2 hrs clean, 16,362 chunks
+- Pipeline: energy VAD → WavLM speaker filter (96% Carlin) → macro-blocks → Whisper large-v3 → resegment → quality filter
+- Pre-tokenised to Modal volume: `train_tokens.jsonl` (16,070), `val_tokens.jsonl` (292)
+- Script: `scripts/data/build_carlin_corpus.py` (local), `scripts/modal/phase31_corpus_build.py` (Modal)
+
+### Phase 3.2 v1 — LoRA training (LR=2e-6)
+- 3000 steps, rank 32, alpha 64, batch 4×8, A10G
+- val_loss: 3.94 → 3.85 (best step 1500) → plateau
+- voice_sim: p01=0.897, p02=0.919, p03=0.927, mean=0.91
+- **Human gate: FAIL** — style flat, no differentiation between analytical/dramatic/reflective
+- Root cause: LR too low for 0.5B (was validated for 1.7B) + no contrastive style signal
+- Eval audio: `output/phase3_eval/`
+- Checkpoints: Modal volume `output/phase3_lora/checkpoints/`
+
+### Phase 3.2 v2 — LoRA training (LR=2e-5) (2026-04-10)
+- 3000 steps, rank 32, alpha 64, batch 4×8, A10G. Fresh start (no resume).
+- val_loss: 3.74 → 3.68 (best step 1500) → mild overfit (3.69 at step 3000)
+- train_loss: 3.82 → 3.42 (much faster convergence than v1)
+- voice_sim: p01=0.886, p02=0.919, p03=0.914, mean=0.906
+- **Human gate: voice quality PASS (better than baseline), style FAIL (still flat)**
+- Confirmed LR was bottleneck for convergence but not for style
+- Eval audio: `output/phase3_eval_v2/`
+- Best checkpoint: Modal volume `output/phase3_lora/checkpoints/best_adapter` (step 1500)
+
+### Phase 3.2 inference experiments (2026-04-10)
+Two free inference-time experiments, no retraining:
+
+**Instruct mode** — CosyVoice2's `inference_instruct2()` with style instructions + LoRA:
+- analytical (calm/measured): 37.4s, voice_sim=0.882
+- dramatic (intense/varied): 39.9s, voice_sim=0.895
+- reflective (slow/thoughtful): 38.2s, voice_sim=0.908
+- **Human gate: FAIL** — formulaic, generic prosody, not Carlin-specific style
+
+**CFG beta sweep** — varying flow matching guidance strength with LoRA:
+- beta 0.3/0.7/1.0/1.5 all ~26s, voice_sim 0.885-0.894
+- **Human gate: FAIL** — no meaningful style variation across betas
+
+**Conclusion: 8 voice-level approaches exhausted.** Style variation must come from script layer, not voice model. LoRA v2 kept for voice quality only.
+
+| # | Approach | Result |
+|---|----------|--------|
+| 1 | Fish Speech LoRA (frozen code_predictor) | Monotone after 30s |
+| 2 | Fish Speech LoRA (unfrozen code_predictor) | Better voice, flat style |
+| 3 | Fish Speech mismatched data | Monotone |
+| 4 | Fish S2 zero-shot | Dead end (memory) |
+| 5 | CosyVoice2 LoRA v1 (LR=2e-6) | Flat style |
+| 6 | CosyVoice2 LoRA v2 (LR=2e-5) | Better voice, flat style |
+| 7 | CosyVoice2 instruct mode | Generic, not speaker-specific |
+| 8 | CosyVoice2 CFG sweep | No effect |
+
+### Phase 3.3 — emotion2vec clustering analysis (2026-04-10/11)
+
+**Goal:** Test whether style-conditioned LoRA training is viable by checking if Carlin's speech has discrete style clusters that could be auto-labeled.
+
+**Setup:** 1,944 Phase 2 chunks (Modal credits exhausted, so local data only), emotion2vec_base extraction on CPU (32 min, zero failures).
+
+**Methods:**
+- PCA → 32 dims (57.9% variance)
+- GMM K=2..10 BIC sweep
+- HDBSCAN at min_cluster_size 50/100/200
+- UMAP 2D visualization
+
+**Results:**
+- GMM best K=2 (silhouette 0.17, marginal)
+- HDBSCAN: **0 clusters at all settings, 100% noise**
+- UMAP: one continuous blob, no density gaps
+
+**Conclusion:** Carlin's speech style is a continuous manifold, not discrete categories. Discrete style labeling is a non-starter — forcing clusters would create arbitrary boundaries through dense regions, training on noisy labels = no signal = same flat output.
+
+**Companion energy std check:**
+- Frame-level energy std: 19.0 dB PASS (threshold 13 dB)
+- Cross-chunk energy std: 3.4 dB FAIL
+- Style variation IS in the data but it's continuous and within-chunk, not between-chunk
+
+**Files:** `output/style_embeddings/emotion2vec_embeddings.npy`, `umap_clusters.png`, `metadata.json`
+
+### Phase 3 final conclusion (2026-04-11)
+CosyVoice2 cannot produce style variation. Three independent lines of evidence:
+1. 8 failed voice-level training/inference experiments
+2. emotion2vec clustering finding no discrete structure
+3. Architectural analysis (LM-based prosody collapses to mean by design)
+
+**Pivot decision:** Move to StyleTTS2 (Phase 4 in PLAN.md). StyleTTS2 has explicit, named, continuous style controls (`embedding_scale`, `beta`, stochastic diffusion) — architecturally designed to resist mode collapse.
+
+LoRA v2 checkpoint kept on Modal volume `output/phase3_lora/checkpoints/best_adapter` for potential reuse if StyleTTS2 voice quality regresses.
+
+## Phase 4A — StyleTTS2 zero-shot probe (2026-04-11)
+
+### Goal
+Verify StyleTTS2's continuous style controls produce audibly distinct deliveries on a Carlin reference clip BEFORE committing training compute.
+
+### Setup
+- Kaggle T4 (free), `yl4579/StyleTTS2` LibriTTS pretrained checkpoint
+- Reference: `data/dan_carlin_ref/clip_56_200s_15s.wav` (first 10s, trimmed)
+- Sweep: `embedding_scale` ∈ {0.5, 1.0, 1.5, 2.0} × `beta` ∈ {0.3, 0.5, 0.7, 0.9}, alpha=0.3
+- 48 wavs (3 passages × 16 combos), 5 diffusion steps
+
+### Bugs hit and fixed during script development
+1. P100 vs T4 — Kaggle assigned P100 (sm_60), incompatible with PyTorch's sm_70+ requirement. Fix: pass `--accelerator NvidiaTeslaT4` as CLI flag (metadata field is ignored).
+2. PyTorch 2.6 weights_only check — needed monkey-patch for trusted HF checkpoints.
+3. `build_model` requires real `text_aligner`/`pitch_extractor`/`bert` (cannot be None) — sub-models bundled in repo at `Utils/`, loaded via `load_ASR_models`/`load_F0_models`/`load_plbert`.
+4. Initial inference function passed `ref_s` (128-dim style_encoder output) but StyleTTS2 demo uses `torch.cat([ref_s, ref_p], dim=1)` (256-dim).
+5. PLBERT 512 token limit blocked long passages — fix: use `LFinference` (sentence-by-sentence with `s_prev` style consistency).
+
+### Result: FAIL G4A (human listen, 2026-04-11)
+- All 16 combos sound very similar
+- Voice close to Carlin but not as good as CosyVoice2 LoRA fine-tune
+- Style "slow & formulaic" — LibriTTS audiobook prior dominates
+- es=2.0/b=0.9 collapses after ~50s due to s_prev drift accumulation
+
+### Conclusion
+Zero-shot StyleTTS2 fails. Hypothesis: it's a wrong-style-space problem (LibriTTS audiobook readers, not Carlin), not an architectural flatness problem. Fine-tuning the F0/duration/style-encoder modules on Carlin should fix it. → Phase 4B.
+
+### Files
+- Output sweep: `output/phase4a/phase4a_styletts2/` (48 wavs)
+- Kaggle script: `scripts/kaggle/phase4a_styletts2_probe.py`
+
+## Phase 4B — StyleTTS2 finetune on Carlin (2026-04-11/12)
+
+### Setup
+- Modal A100-80GB (after L40S/A10G/A100-40 OOM trials), $4.92/hr effective
+- Data: 12,899 chunks ≤20s ≤510 phoneme tokens (from 16,070 total Phase 3.1 corpus)
+- Config: 2 epochs, batch=4, max_len=400, diff_epoch=0, joint_epoch=99 (no SLM joint)
+- Pretrained: LibriTTS `epochs_2nd_00020.pth` (735 MB)
+
+### Cost (lessons in PLAN.md §Phase 4B)
+- Failed shake-down launches: $5.21 (GPU sizing/OOMs/bugs)
+- Successful training: $11.11 across 2026-04-11/12
+- **Total: ~$16.32** (under $20 hard wall)
+
+### Training summary
+- 6,448 total steps over ~3.2 hours
+- Final train loss: ~0.32 | val loss: 0.396 | Diff Loss: ~0.5 | Sty Loss: ~0.06
+- Diffusion training active from step 0 (key difference from Phase 4A zero-shot)
+- Checkpoints: `output/phase4b/run2/epoch_2nd_00000.pth` and `epoch_2nd_00001.pth` (2.1 GB each)
+
+### Eval (autonomous)
+- Local CPU inference, 48/48 wavs generated, 0 errors, ~30 min wall
+- Output: `output/phase4b/eval/`
+- **Quantitative signal:** duration spread 45% on the same text (78s → 114s) — much wider than Phase 4A baseline. Suggests diffusion produces meaningfully different prosody at different parameters.
+
+### Gate G4B result (2026-04-12): FAIL
+- Duration spread 45% confirms diffusion produces different prosody at different params
+- Human listen: variation NOT audible as meaningful style differentiation
+- Voice quality below CosyVoice2 LoRA
+- Root cause: continuous single-speaker manifold (emotion2vec: 0 clusters, 100% noise)
+- **Phase 4 CLOSED.** CosyVoice2 LoRA (Phase 3.2 v2) is the production voice model. Style variation → script layer.
 
 ## Critical Reminders
 - **Chunk size must match training data**: ~15-25 words (mean=21). Longer chunks degrade.
