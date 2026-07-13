@@ -1,0 +1,43 @@
+{
+  "generated_at": "2026-04-11 18:08:39",
+  "target_sr": 24000,
+  "min_duration_s": 1.5,
+  "speaker_id": "0",
+  "splits": {
+    "train": {
+      "input_entries": 16070,
+      "audio_valid": 16070,
+      "audio_dropped": 0,
+      "phonemized": 16070,
+      "phon_dropped": 0,
+      "skipped_missing": 0,
+      "skipped_short": 0,
+      "skipped_bad_sr": 0,
+      "skipped_bad_chann": 0,
+      "skipped_empty_phon": 0,
+      "total_audio_hours": 71.92,
+      "duration_p50_s": 13.98,
+      "duration_min_s": 10.0,
+      "duration_max_s": 39.76
+    },
+    "val": {
+      "input_entries": 292,
+      "audio_valid": 292,
+      "audio_dropped": 0,
+      "phonemized": 292,
+      "phon_dropped": 0,
+      "skipped_missing": 0,
+      "skipped_short": 0,
+      "skipped_bad_sr": 0,
+      "skipped_bad_chann": 0,
+      "skipped_empty_phon": 0,
+      "total_audio_hours": 1.23,
+      "duration_p50_s": 13.6,
+      "duration_min_s": 10.0,
+      "duration_max_s": 30.74
+    }
+  },
+  "chunks_dir": "/home/ff235/dev/podcast_ai/data/carlin_corpus_modal/phase3_corpus/chunks",
+  "out_train_list": "/home/ff235/dev/podcast_ai/data/phase4b_styletts2/train_list.txt",
+  "out_val_list": "/home/ff235/dev/podcast_ai/data/phase4b_styletts2/val_list.txt"
+}

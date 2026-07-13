@@ -1,0 +1,7 @@
+{
+  "total_chunks": 16362,
+  "train_chunks": 16070,
+  "val_chunks": 292,
+  "total_clean_hours": 73.15,
+  "mean_chunk_s": 16.1
+}
